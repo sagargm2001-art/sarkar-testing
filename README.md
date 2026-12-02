@@ -40,6 +40,7 @@ Source: Lighthouse 13.5 report from 30 Nov 2026 (desktop): **Performance 62 · A
 - **Interactive parts.** Every page works without JavaScript; the script only adds these features.
   - A banner carousel. Swiping works without JavaScript. The script adds arrows, dots, auto-advance every 6 seconds and a Pause button. It pauses on hover, on keyboard focus, when the banner is off screen, and when the visitor has asked for reduced motion.
   - The home page has a "What do you need?" finder with instant search. It matches English, Marathi and transliterated keywords such as *jaat*, *utpanna* and *bhade*.
+  - A **3D service galaxy** right after the home hero: all 29 services float as glowing cards on a slowly spinning globe in a night sky, around the centre's tricolour "e" mark. See the next section.
   - The service directory has category filters and search.
   - Each service page has a **document checklist**. Visitors tick what they have and see a progress bar. They can share the list on WhatsApp or print it. Ticks are saved on the device only.
   - An "Open now / closes 7 pm" status, worked out in India time, with today highlighted in the hours table.
@@ -48,6 +49,18 @@ Source: Lighthouse 13.5 report from 30 Nov 2026 (desktop): **Performance 62 · A
   - Floating Call and WhatsApp buttons, bottom right, like the old site but smaller. They show a label on hover or keyboard focus. The WhatsApp button pulses softly three times after the page loads, then stays still (no pulse for reduced motion). On phones they slide away while someone is typing in a form. Directions are on the home "Visit us" panel and the Contact page.
   - A larger-text toggle. Cards slide in gently on scroll; they only move and never fade, so text contrast always stays full.
 - **Content** for the 29 service pages comes from the old site's own service pages (`tools/import-old-content.py`). The repeated "Why choose…" block was removed because it was duplicate content.
+
+### The 3D service galaxy (home page)
+
+The aim is a "look at this" moment that people show each other, and every service on it leads to a WhatsApp enquiry.
+
+- **What visitors see.** A dark night-sky band with a starfield, the "e" mark glowing at the centre, a faint wireframe globe and 29 service cards around it, each colour-coded by category. When the band first scrolls into view the cards burst out of the core into place, and then the globe turns slowly (about 48 seconds per turn). Front cards are large and bright; cards at the back are small and dim.
+- **How it works.** Drag or swipe sideways to spin it; on phones a vertical swipe still scrolls the page. The category chips (Certificates, Business & licences, …) turn that group to the front and dim the rest. Hovering a card stops the spin and draws a light beam from the core to it.
+- **Tapping a service** opens a panel with the name in English and Marathi, a one-line summary, the first four documents, **WhatsApp us about this** (the message names the service) and **See full checklist** (the service page). Ctrl/middle-click still opens the service page directly. On phones the panel sits in the page flow, so the full list is never cut off.
+- **Accessibility.** Every card is a real link. Arrow keys spin the globe when it has focus. Tab walks through the services, turning each one to the front. Enter opens the panel, focus stays inside it, and Esc closes it and returns focus to the card.
+- **Fallbacks.** Without JavaScript the band shows the same 29 links as a tidy grid. With *reduced motion* (an OS setting, for example Windows Settings → Accessibility → Visual effects → Animation effects off) there is no burst and no auto-spin, and chips and keys turn the globe instantly; dragging still works.
+- **Performance.** There is no 3D library: a hand-written perspective projection moves the 29 cards with `transform` and `opacity` only, and a small canvas draws the wireframe and lines. The loop runs only while the band is on screen and the tab is visible, and it stops when nothing moves. The files are loaded on the home page only: `galaxy.js` (about 7 KB gzipped) and `galaxy.css` (about 3 KB gzipped). The markup and panel data add about 4.7 KB gzipped to the home HTML.
+- **Files.** `src/galaxy.js`, `src/galaxy.css`, the `galaxy()` component in `build.mjs`, and `src/static/logo/mark-96.webp` and `mark-144.webp` (made by `tools/make-logo.mjs`). Panel data comes from `services.json` (`summary`, `documents`), so editing a service updates the galaxy too.
 
 ## 3. Before launch: confirm with the owner
 
@@ -85,6 +98,7 @@ src/data/site.json       business details, hours, categories (edit this)
 src/data/services.json   29 services: names, Marathi names, documents, sections (edit this)
 src/styles.css           all styles (inlined into each page)
 src/app.js               progressive enhancement (no innerHTML, so it is Trusted-Types safe)
+src/galaxy.js, .css      the home-page 3D service galaxy (hashed files under assets/, home page only)
 src/static/              og.png, icons, favicon.ico (from tools/make-images.mjs)
 src/brand/               logo-original.png (from the old site); logo.png + logo-mark.png and src/static/logo/ + src/data/logo.json are generated by tools/make-logo.mjs
 src/banners-src/         banner originals (PNG); src/static/banners/ + src/data/banners.json are generated from them

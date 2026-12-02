@@ -349,13 +349,58 @@ ${site.stats.asOf ? `<p class="stats-note">From our centre's records, ${esc(site
 </div></section>`;
 };
 
+// Feature assets (src/<name>.js|css): hashed files under assets/, linked only from the pages that use them.
+const featureFiles = {};
+const feature = (name, ext) => featureFiles[`${name}.${ext}`] ||= (() => {
+  const raw = readFileSync(join(SRC, `${name}.${ext}`), "utf8");
+  const body = ext === "css" ? minCss(raw) : raw;
+  const rel = `assets/${name}.${sha(body, "hex").slice(0, 10)}.${ext}`;
+  write(rel, body);
+  return "/" + rel;
+})();
+
+// 3D service galaxy (home, after the hero). Without JS it is a grid of the same links; src/galaxy.js turns it into a spinning globe.
+const galaxyHead = () => `<link rel="stylesheet" href="${feature("galaxy", "css")}"><script src="${feature("galaxy", "js")}" defer></script>`;
+const galaxy = () => {
+  const mr = new Intl.NumberFormat("mr-IN").format(services.length);
+  const cats = Object.entries(site.categories);
+  const mark = logoMeta ? `<img src="${hashedImg("logo", "mark-144")}" srcset="${hashedImg("logo", "mark-96")} 66w, ${hashedImg("logo", "mark-144")} 99w" sizes="(min-width: 960px) 40px, 30px" width="66" height="96" alt="" decoding="async" loading="lazy">` : `<b>TE</b>`;
+  const data = { cats: Object.fromEntries(cats.map(([k, c]) => [k, c.name])), items: services.map((s) => ({ c: s.category, s: s.summary, d: s.documents.slice(0, 4), x: s.documents.length })) };
+  const x = '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const spin = '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>';
+  return `
+<section class="gx" id="explore" aria-labelledby="gx-h">
+<div class="wrap">
+<div class="gx-head"><p class="gx-kicker">Explore</p><h2 id="gx-h">Explore all <span>${services.length}</span> services</h2><p class="gx-mr" lang="mr">आमच्या सर्व ${mr} सेवा, एकाच ठिकाणी</p><p class="gx-hint" data-js hidden>${spin}<span data-hint>Drag to spin · tap a service</span></p></div>
+<div class="gx-chips" role="group" aria-label="Spin to a category" data-js hidden><button class="gx-chip" type="button" data-cat="" aria-pressed="true">All ${services.length}</button>${cats.map(([k, c]) => `<button class="gx-chip" type="button" data-cat="${k}" data-c="${k}" aria-pressed="false"><i aria-hidden="true"></i>${esc(c.name)} <span>${services.filter((s) => s.category === k).length}</span></button>`).join("")}</div>
+<div class="gx-stage" data-galaxy>
+<div class="gx-core" aria-hidden="true">${mark}</div>
+<ul class="gx-list">${services.map((s, i) => `<li class="gx-item" data-c="${s.category}"><a class="gx-card" href="${svcUrl(s)}" data-i="${i}"><span class="gx-ico">${ic(CAT_ICON[s.category])}</span><span class="gx-txt"><b>${esc(s.name)}</b><small lang="mr">${esc(s.nameMr)}</small></span></a></li>`).join("")}</ul>
+<div class="gx-panel" role="dialog" aria-modal="true" aria-labelledby="gx-p-h" tabindex="-1" hidden>
+<button class="gx-x" type="button" aria-label="Close">${x}</button>
+<p class="gx-p-cat" data-p="cat"></p>
+<h3 id="gx-p-h" data-p="name"></h3>
+<p class="gx-p-mr" lang="mr" data-p="mr"></p>
+<p class="gx-p-sum" data-p="sum"></p>
+<p class="gx-p-dh">Documents you need</p>
+<ul class="gx-p-docs" data-p="docs"></ul>
+<p class="gx-p-more" data-p="more"></p>
+<div class="btn-row"><a class="btn btn-wa" data-p="wa" href="${waGeneral}" ${ext}>${ic("chat")}WhatsApp us about this</a><a class="btn btn-ghost" data-p="link" href="/services">See full checklist${ic("arrow")}</a></div>
+</div>
+</div>
+<p class="gx-foot">Can't find yours? <a href="${waGeneral}" ${ext}>Ask us on WhatsApp</a> · <a href="/services">See all ${services.length} as a list</a></p>
+</div>
+<script type="application/json" id="galaxy-data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>
+</section>`;
+};
+
 // Home
-const QUICK = [["Caste", "caste"], ["Income", "income"], ["Domicile", "domicile"], ["PAN card", "pan"], ["Rent agreement", "leave license"], ["Name change", "gazette"]];
+const QUICK =[["Caste", "caste"], ["Income", "income"], ["Domicile", "domicile"], ["PAN card", "pan"], ["Rent agreement", "leave license"], ["Name change", "gazette"]];
 emit("/", "index.html", {
   title: `Aaple Sarkar Seva Kendra in Worli | ${site.name}`,
   description: `Caste, income, domicile, PAN, passport, Gumasta and 20+ government services in Worli, Mumbai. Documents checked, filed and followed up. Call ${site.phoneDisplay}.`,
   schema: [business, faqSchema],
-  head: site.banners?.home?.length ? preloadBanner(site.banners.home[0]) : "",
+  head: (site.banners?.home?.length ? preloadBanner(site.banners.home[0]) : "") + galaxyHead(),
   body: `
 ${carousel(site.banners?.home || [])}
 <section class="hero"><div class="wrap hero-grid">
@@ -376,6 +421,7 @@ ${carousel(site.banners?.home || [])}
 <p class="finder-foot"><a href="/services">See all ${services.length} services</a></p>
 </div>
 </div></section>
+${galaxy()}
 ${statsBand()}
 <section class="sec" id="services" aria-labelledby="services-h"><div class="wrap">
 <div class="sec-head"><div><p class="kicker">Services</p><h2 id="services-h">Everything we help with</h2></div><p>Pick a category, then open a service to see its document checklist.</p></div>

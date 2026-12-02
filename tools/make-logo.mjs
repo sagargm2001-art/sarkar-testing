@@ -3,6 +3,7 @@
 // Output: src/static/logo/logo-<w>.webp  responsive copies for the header and footer
 //         src/brand/logo.png             trimmed full-size PNG (make-images uses it for og.png and the app icons)
 //         src/brand/logo-mark.png        only the tricolour "e" symbol, for sizes where the full logo is unreadable (favicon)
+//         src/static/logo/mark-<h>.webp  the same symbol, 96 and 144 px tall (the glowing core of the home-page service galaxy)
 //         src/data/logo.json             { width, height, widths }
 // Usage: node tools/make-logo.mjs   (then node tools/make-images.mjs, then node build.mjs)
 import { createServer } from "node:http";
@@ -80,9 +81,11 @@ const page = `<!doctype html><meta charset="utf-8"><body><script>
     const [r, g, b] = at(x, y); if (!(r < 80 && g < 80 && b < 80) && !(r > 180 && g < 60 && b < 60)) grown[y * W + x] = 1; }
   const markBox = bbox((x, y) => grown[y * W + x] && px[(y * W + x) * 4 + 3] > 8);
   const mark = crop(base, markBox, (x, y) => grown[y * W + x]);
+  const markVariants = {};
+  for (const h of [96, 144]) markVariants[h] = resize(mark, Math.round((mark.width * h) / mark.height)).toDataURL("image/webp", 0.9);
 
   await fetch("/result", { method: "POST", body: JSON.stringify({ width: logo.width, height: logo.height, trim: full, markBox,
-    png: logo.toDataURL("image/png"), mark: mark.toDataURL("image/png"), variants }) });
+    png: logo.toDataURL("image/png"), mark: mark.toDataURL("image/png"), variants, markVariants }) });
   document.title = "done";
 })().catch((e) => fetch("/result", { method: "POST", body: JSON.stringify({ error: String(e) }) }));
 </script>`;
@@ -108,6 +111,7 @@ server.listen(0, "127.0.0.1", async () => {
   const buf = (u) => Buffer.from(u.split(",")[1], "base64");
   rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
   for (const [w, u] of Object.entries(d.variants)) { const b = buf(u); writeFileSync(join(OUT, `logo-${w}.webp`), b); console.log(`logo-${w}.webp  ${(b.length / 1024).toFixed(1)} KB`); }
+  for (const [h, u] of Object.entries(d.markVariants)) { const b = buf(u); writeFileSync(join(OUT, `mark-${h}.webp`), b); console.log(`mark-${h}.webp  ${(b.length / 1024).toFixed(1)} KB`); }
   writeFileSync(join(BRAND, "logo.png"), buf(d.png));
   writeFileSync(join(BRAND, "logo-mark.png"), buf(d.mark));
   writeFileSync(join(ROOT, "src", "data", "logo.json"), JSON.stringify({ width: d.width, height: d.height, widths: WIDTHS }, null, 2));
