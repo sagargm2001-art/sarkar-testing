@@ -54,7 +54,7 @@ const pairs = {
   // stat cards: navy-deep + 9% white (hover state, the lightest case) = #213359
   stats: [["stats Marathi line", "#ffb27a", "#0b1f4a"], ["stat label", "#e9eef7", "#213359"], ["stat Marathi label", "#b8c4da", "#213359"], ["stats note", "#b8c4da", "#0b1f4a"]],
   // 3D galaxy (src/galaxy.css): night sky at its lightest (#16306a, centre of the radial), chips = sky + 6-10% white, cards' lighter end #1d2f60
-  galaxy: [["kicker / 29 on sky", "#ffb27a", "#16306a"], ["Marathi line, hint, foot", "#c9d4ea", "#16306a"], ["chip text", "#e9eef7", "#2a3f78"], ["chip count", "#c9d4ea", "#2a3f78"], ["picked chip", "#0b1f4a", "#ffffff"], ["card name", "#ffffff", "#1d2f60"], ["card Marathi", "#c9d4ea", "#1d2f60"]],
+  galaxy: [["kicker / 29 on sky", "#ffb27a", "#16306a"], ["Marathi line, hint, foot", "#c9d4ea", "#16306a"], ["chip text", "#e9eef7", "#2a3f78"], ["chip count", "#c9d4ea", "#2a3f78"], ["picked chip", "#0b1f4a", "#ffffff"], ["card name", "#ffffff", "#1d2f60"], ["card Marathi", "#c9d4ea", "#1d2f60"], ["Pause button", "#e9eef7", "#16306a"]],
 };
 for (const [mode, list] of Object.entries(pairs)) for (const [name, fg, bg] of list) {
   const r = ratio(fg, bg);

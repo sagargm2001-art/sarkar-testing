@@ -223,53 +223,6 @@
     });
   });
 
-  /* ---------- banner carousel (swipe works without JS; this adds arrows, dots, autoplay) ---------- */
-  $$("[data-carousel]").forEach((car) => {
-    const track = $(".car-track", car);
-    const slides = $$(".car-slide", track);
-    if (slides.length < 2) return;
-    $$("[data-js]", car).forEach((el) => { el.hidden = false; });
-    const dots = $$(".car-dot", car);
-    const pauseBtn = $(".car-pause", car);
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let index = 0, timer = null, hovering = false, visible = true, userPaused = reduce;
-    const mark = (n) => {
-      index = n;
-      dots.forEach((d, k) => (k === n ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current")));
-    };
-    const go = (n) => {
-      const i = (n + slides.length) % slides.length;
-      track.scrollTo({ left: i * track.clientWidth, behavior: reduce ? "auto" : "smooth" });
-      mark(i);
-    };
-    let raf = 0;
-    track.addEventListener("scroll", () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => mark(Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
-    }, { passive: true });
-    const stop = () => { clearInterval(timer); timer = null; };
-    const start = () => { stop(); if (!userPaused && !hovering && visible) timer = setInterval(() => go(index + 1), 6000); };
-    $(".car-prev", car).addEventListener("click", () => { go(index - 1); start(); });
-    $(".car-next", car).addEventListener("click", () => { go(index + 1); start(); });
-    dots.forEach((d, k) => d.addEventListener("click", () => { go(k); start(); }));
-    const setPaused = (p) => { userPaused = p; pauseBtn.textContent = p ? "Play" : "Pause"; start(); };
-    setPaused(userPaused);
-    pauseBtn.addEventListener("click", () => setPaused(!userPaused));
-    car.addEventListener("pointerenter", () => { hovering = true; stop(); });
-    car.addEventListener("pointerleave", () => { hovering = false; start(); });
-    car.addEventListener("focusin", () => { hovering = true; stop(); });
-    car.addEventListener("focusout", () => { hovering = false; start(); });
-    track.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowRight") { e.preventDefault(); go(index + 1); }
-      if (e.key === "ArrowLeft") { e.preventDefault(); go(index - 1); }
-    });
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver(([en]) => { visible = en.isIntersecting; start(); }, { threshold: 0.3 }).observe(car);
-    }
-    document.addEventListener("visibilitychange", () => { visible = document.visibilityState === "visible"; start(); });
-    window.addEventListener("resize", () => track.scrollTo({ left: index * track.clientWidth }), { passive: true });
-  });
-
   /* ---------- trust numbers: count up once when they scroll into view ---------- */
   // The real figure is already in the HTML (for search engines, no-JS and reduced motion); this only animates it.
   const stats = $$("[data-stat]");

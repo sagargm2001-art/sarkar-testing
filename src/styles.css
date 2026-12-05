@@ -89,24 +89,6 @@ p{margin:0 0 1em;text-wrap:pretty}
 .btn-sm{min-height:44px;padding:0 14px;font-size:.95rem;border-radius:10px}
 .btn-row{display:flex;flex-wrap:wrap;gap:10px}
 
-/* banner carousel */
-.banners{padding:16px 0 0}
-.car{position:relative}
-.car-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:16px;background:var(--surface);box-shadow:var(--shadow);border:1px solid var(--line);scrollbar-width:none;overscroll-behavior-x:contain}
-.car-track::-webkit-scrollbar{display:none}
-.car-slide{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;margin:0}
-.car-slide img{width:100%;height:auto}
-.car-btn{position:absolute;top:50%;translate:0 -50%;width:42px;height:42px;border-radius:50%;background:rgb(255 255 255/.94);border:1px solid var(--line-strong);color:var(--navy);display:grid;place-items:center;cursor:pointer;box-shadow:var(--shadow)}
-.car-btn:hover{background:#fff;border-color:var(--navy)}
-.car-btn .ico{width:20px;height:20px}
-.car-prev{left:10px}.car-prev .ico{rotate:180deg}
-.car-next{right:10px}
-.car-bar{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:10px}
-.car-dot{appearance:none;border:0;background:none;width:32px;height:24px;padding:0;cursor:pointer;display:grid;place-items:center}
-.car-dot::before{content:"";width:10px;height:10px;border-radius:99px;background:var(--line-strong);transition:width .25s ease,background-color .25s ease}
-.car-dot[aria-current=true]::before{width:26px;background:var(--saffron)}
-.car-pause{appearance:none;border:1px solid var(--line-strong);background:var(--surface);color:var(--navy);font:700 .8rem var(--font);height:28px;padding:0 10px;border-radius:99px;cursor:pointer;margin-left:6px}
-@media (max-width:719px){.car-btn{display:none}} /* phones: swipe + dots; arrows would cover the banner text */
 
 /* hero */
 .hero{position:relative;padding:36px 0 48px;overflow:hidden;isolation:isolate}
@@ -373,6 +355,8 @@ address{font-style:normal;line-height:1.6;margin-bottom:16px}
 /* floating Call + WhatsApp, bottom right on every page (like the old site, but smaller and quieter) */
 .fab{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;display:grid;gap:12px;justify-items:end;transition:translate .25s ease}
 .fab-btn{display:flex;align-items:center;gap:10px;text-decoration:none;-webkit-tap-highlight-color:transparent}
+/* only the round button (and the label while it shows) takes clicks: the hidden label's box must not cover the page */
+.fab,.fab-btn{pointer-events:none}.fab-ico,.fab-lbl{pointer-events:auto}
 .fab-ico{position:relative;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:#fff;box-shadow:0 0 0 2px #fff,0 8px 20px -8px rgb(15 31 61/.55);transition:transform .18s ease,box-shadow .18s ease}
 .fab-ico .ico{width:24px;height:24px}
 .fab-wa .fab-ico{background:#1da851}
@@ -408,7 +392,7 @@ address{font-style:normal;line-height:1.6;margin-bottom:16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
 @media print{
-  .topbar,.hdr,.fab,.ftr,.aside,.btn,.chips,.no-print,.banners{display:none!important}
+  .topbar,.hdr,.fab,.ftr,.aside,.btn,.chips,.no-print{display:none!important}
   body{background:#fff;color:#000}
   .checklist{box-shadow:none;border:0;padding:0}
   .docs label{border:0;padding:4px 0}

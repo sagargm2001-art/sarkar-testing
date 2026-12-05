@@ -84,7 +84,7 @@ if (!site.geo) warnings.push("No map coordinates (site.json → geo). LocalBusin
 if (!site.googleReviewUrl) warnings.push("No Google review link (site.json → googleReviewUrl). Falls back to a Maps search link.");
 branches.length && warnings.push("Branch office (Kalachowki) comes from the owner's banner: confirm before launch.");
 logoMeta && !site.centreId && warnings.push("Header/footer show the Aaple Sarkar + Maha e-Seva Kendra logo: confirm the centre is authorised and add its Centre ID (site.json → centreId).");
-(site.banners?.home?.length || site.banners?.about) && warnings.push("Banners show the State Emblem of India / Maharashtra Govt seal: get emblem-free versions before launch.");
+site.banners?.about && warnings.push("The About banner shows the State Emblem of India / Maharashtra Govt seal: get emblem-free versions before launch.");
 site.stats?.items?.length && warnings.push(`Trust numbers (${site.stats.items.filter((i) => i.value !== "years").map((i) => i.value).join(", ")}) come from the old site: confirm with the owner and keep site.json → stats.asOf current.`);
 services.filter((s) => s.documentsNeedReview).forEach((s) => warnings.push(`Document list needs owner review: ${s.name}`));
 services.filter((s) => s.fee == null).length && warnings.push(`${services.filter((s) => s.fee == null).length} services have no fee set (shown as "Ask us").`);
@@ -319,13 +319,6 @@ const faqs = [
 const faqHtml = `<div class="faq">${faqs.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}</div>`;
 const faqSchema = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faqs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
 
-const carousel = (list) => list.length ? `
-<section class="banners" aria-roledescription="carousel" aria-label="Highlights from ${esc(site.name)}"><div class="wrap"><div class="car" data-carousel>
-<div class="car-track" role="group" aria-label="Banners" tabindex="0">${list.map((b, i) => `<figure class="car-slide" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${list.length}">${bannerImg(b, { eager: i === 0 })}</figure>`).join("")}</div>
-${list.length > 1 ? `<button class="car-btn car-prev" type="button" data-js hidden aria-label="Previous banner">${ic("arrow")}</button><button class="car-btn car-next" type="button" data-js hidden aria-label="Next banner">${ic("arrow")}</button>
-<div class="car-bar" data-js hidden>${list.map((b, i) => `<button class="car-dot" type="button" aria-label="Show banner ${i + 1}"${i === 0 ? ' aria-current="true"' : ""}></button>`).join("")}<button class="car-pause" type="button">Pause</button></div>` : ""}
-</div></div></section>` : "";
-const preloadBanner = (b) => bannerMeta[b.name] ? `<link rel="preload" as="image" type="image/webp" imagesrcset="${srcset(b.name)}" imagesizes="${BANNER_SIZES}" fetchpriority="high">` : "";
 
 /* ---------------- pages ---------------- */
 rmSync(OUT, { recursive: true, force: true });
@@ -359,20 +352,23 @@ const feature = (name, ext) => featureFiles[`${name}.${ext}`] ||= (() => {
   return "/" + rel;
 })();
 
-// 3D service galaxy (home, after the hero). Without JS it is a grid of the same links; src/galaxy.js turns it into a spinning globe.
+// 3D service galaxy (the top of the home page). Without JS it is a grid of the same links; src/galaxy.js turns it into a
+// dotted tricolour planet that keeps turning, with the services orbiting it.
 const galaxyHead = () => `<link rel="stylesheet" href="${feature("galaxy", "css")}"><script src="${feature("galaxy", "js")}" defer></script>`;
 const galaxy = () => {
   const mr = new Intl.NumberFormat("mr-IN").format(services.length);
   const cats = Object.entries(site.categories);
-  const mark = logoMeta ? `<img src="${hashedImg("logo", "mark-144")}" srcset="${hashedImg("logo", "mark-96")} 66w, ${hashedImg("logo", "mark-144")} 99w" sizes="(min-width: 960px) 40px, 30px" width="66" height="96" alt="" decoding="async" loading="lazy">` : `<b>TE</b>`;
+  const mark = logoMeta ? `<img src="${hashedImg("logo", "mark-144")}" srcset="${hashedImg("logo", "mark-96")} 66w, ${hashedImg("logo", "mark-144")} 99w" sizes="(min-width: 960px) 40px, 30px" width="66" height="96" alt="" decoding="async">` : `<b>TE</b>`; // above the fold: not lazy
   const data = { cats: Object.fromEntries(cats.map(([k, c]) => [k, c.name])), items: services.map((s) => ({ c: s.category, s: s.summary, d: s.documents.slice(0, 4), x: s.documents.length })) };
   const x = '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
   const spin = '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>';
+  const pause = '<svg class="ico" data-i="pause" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>';
+  const play = '<svg class="ico" data-i="play" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5.5v13L18.5 12z"/></svg>';
   return `
 <section class="gx" id="explore" aria-labelledby="gx-h">
 <div class="wrap">
-<div class="gx-head"><p class="gx-kicker">Explore</p><h2 id="gx-h">Explore all <span>${services.length}</span> services</h2><p class="gx-mr" lang="mr">आमच्या सर्व ${mr} सेवा, एकाच ठिकाणी</p><p class="gx-hint" data-js hidden>${spin}<span data-hint>Drag to spin · tap a service</span></p></div>
-<div class="gx-chips" role="group" aria-label="Spin to a category" data-js hidden><button class="gx-chip" type="button" data-cat="" aria-pressed="true">All ${services.length}</button>${cats.map(([k, c]) => `<button class="gx-chip" type="button" data-cat="${k}" data-c="${k}" aria-pressed="false"><i aria-hidden="true"></i>${esc(c.name)} <span>${services.filter((s) => s.category === k).length}</span></button>`).join("")}</div>
+<div class="gx-head"><p class="gx-kicker">${esc(site.descriptor)}</p><h2 id="gx-h">Explore all <span>${services.length}</span> services</h2><p class="gx-mr" lang="mr">आमच्या सर्व ${mr} सेवा, एकाच ठिकाणी</p></div>
+<div class="gx-chips gx-js" role="group" aria-label="Spin to a category"><button class="gx-chip" type="button" data-cat="" aria-pressed="true">All ${services.length}</button>${cats.map(([k, c]) => `<button class="gx-chip" type="button" data-cat="${k}" data-c="${k}" aria-pressed="false"><i aria-hidden="true"></i>${esc(c.name)} <span>${services.filter((s) => s.category === k).length}</span></button>`).join("")}</div>
 <div class="gx-stage" data-galaxy>
 <div class="gx-core" aria-hidden="true">${mark}</div>
 <ul class="gx-list">${services.map((s, i) => `<li class="gx-item" data-c="${s.category}"><a class="gx-card" href="${svcUrl(s)}" data-i="${i}"><span class="gx-ico">${ic(CAT_ICON[s.category])}</span><span class="gx-txt"><b>${esc(s.name)}</b><small lang="mr">${esc(s.nameMr)}</small></span></a></li>`).join("")}</ul>
@@ -388,6 +384,7 @@ const galaxy = () => {
 <div class="btn-row"><a class="btn btn-wa" data-p="wa" href="${waGeneral}" ${ext}>${ic("chat")}WhatsApp us about this</a><a class="btn btn-ghost" data-p="link" href="/services">See full checklist${ic("arrow")}</a></div>
 </div>
 </div>
+<div class="gx-ctl gx-js"><p class="gx-hint">${spin}<span data-hint>Drag to spin · click a service</span></p><button class="gx-play" type="button" data-play aria-label="Pause the spinning globe">${pause}${play}<span data-play-t>Pause</span></button></div>
 <p class="gx-foot">Can't find yours? <a href="${waGeneral}" ${ext}>Ask us on WhatsApp</a> · <a href="/services">See all ${services.length} as a list</a></p>
 </div>
 <script type="application/json" id="galaxy-data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>
@@ -395,14 +392,14 @@ const galaxy = () => {
 };
 
 // Home
-const QUICK =[["Caste", "caste"], ["Income", "income"], ["Domicile", "domicile"], ["PAN card", "pan"], ["Rent agreement", "leave license"], ["Name change", "gazette"]];
+const QUICK = [["Caste", "caste"], ["Income", "income"], ["Domicile", "domicile"], ["PAN card", "pan"], ["Rent agreement", "leave license"], ["Name change", "gazette"]];
 emit("/", "index.html", {
   title: `Aaple Sarkar Seva Kendra in Worli | ${site.name}`,
   description: `Caste, income, domicile, PAN, passport, Gumasta and 20+ government services in Worli, Mumbai. Documents checked, filed and followed up. Call ${site.phoneDisplay}.`,
   schema: [business, faqSchema],
-  head: (site.banners?.home?.length ? preloadBanner(site.banners.home[0]) : "") + galaxyHead(),
+  head: galaxyHead(),
   body: `
-${carousel(site.banners?.home || [])}
+${galaxy()}
 <section class="hero"><div class="wrap hero-grid">
 <div>
 <p class="eyebrow">${ic("pin")}${esc(site.descriptor)}, Mumbai</p>
@@ -421,7 +418,6 @@ ${carousel(site.banners?.home || [])}
 <p class="finder-foot"><a href="/services">See all ${services.length} services</a></p>
 </div>
 </div></section>
-${galaxy()}
 ${statsBand()}
 <section class="sec" id="services" aria-labelledby="services-h"><div class="wrap">
 <div class="sec-head"><div><p class="kicker">Services</p><h2 id="services-h">Everything we help with</h2></div><p>Pick a category, then open a service to see its document checklist.</p></div>
