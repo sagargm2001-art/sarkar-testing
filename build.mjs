@@ -1,4 +1,4 @@
-// Static site generator for tuljabhavanienterprises.in — zero dependencies (Node 18+).
+// Static site generator for aaplesarkarsevamumbai.com (Tuljabhavani Enterprises): zero dependencies (Node 18+).
 // Usage: node build.mjs   → writes ./dist
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, readdirSync, copyFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -683,7 +683,7 @@ write("404.html", page({
   path: "/404", title: `Page not found | ${site.name}`,
   description: `This page does not exist. Search all government services at ${site.name}, Worli, or call or WhatsApp us on ${site.phoneDisplay} for help.`,
   body: `<section class="phead"><div class="wrap"><h1>We couldn't find that page</h1><p class="lede">It may have moved. Try the service list, or ask us directly.</p><div class="btn-row"><a class="btn btn-primary" href="/services">See all services</a><a class="btn btn-wa" href="${waGeneral}" ${ext}>${ic("chat")}WhatsApp us</a></div></div></section><div class="spacer"></div>`,
-}).replace('<link rel="canonical" href="https://tuljabhavanienterprises.in/404">', '<meta name="robots" content="noindex">'));
+}).replace(`<link rel="canonical" href="${abs("/404")}">`, '<meta name="robots" content="noindex">'));
 
 /* ---------------- assets & host config ---------------- */
 write(jsName, js);
@@ -728,6 +728,13 @@ write("_redirects", [
   "/gallery /about 301",
   "/index.php / 301",
   "/home / 301",
+  // the old PHP site's pages (tuljabhavanienterprises.in), for when that domain forwards here with the path kept
+  "/about.php /about 301",
+  "/contact.php /contact 301",
+  "/services.php /services 301",
+  "/gallery.php /about 301",
+  "/feedback.php /feedback 301",
+  "/service-details.php /services 301",
 ].join("\n") + "\n");
 
 console.log(`Built ${pages.length + 1} pages → dist/  (css ${(css.length / 1024).toFixed(1)} KB inline, js ${(js.length / 1024).toFixed(1)} KB)`);

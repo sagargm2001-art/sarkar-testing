@@ -19,7 +19,7 @@
  *   META_GRAPH_VERSION    (meta) Graph API version, default "v21.0"
  *   CALLMEBOT_APIKEY      (callmebot) the key the CallMeBot bot sent to the owner
  *   NOTIFY_EMAIL          optional: also email every request here
- *   SITE_URL              optional: "Back to the website" link, default https://tuljabhavanienterprises.in
+ *   SITE_URL              optional: "Back to the website" link, default https://aaplesarkarsevamumbai.com
  */
 
 var SHEET_NAME = "Requests";
@@ -150,7 +150,7 @@ function config_() {
     metaVersion: get("META_GRAPH_VERSION", "v21.0"),
     callmebotKey: get("CALLMEBOT_APIKEY"),
     email: get("NOTIFY_EMAIL"),
-    site: get("SITE_URL", "https://tuljabhavanienterprises.in"),
+    site: get("SITE_URL", "https://aaplesarkarsevamumbai.com"),
   };
 }
 

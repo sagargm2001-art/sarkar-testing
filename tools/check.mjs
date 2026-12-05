@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const DIST = join(ROOT, "dist");
+const SITE_URL = JSON.parse(readFileSync(join(ROOT, "src/data/site.json"), "utf8")).url.replace(/\/$/, ""); // the canonical domain
 const files = [];
 (function walk(d) { for (const f of readdirSync(d)) { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : p.endsWith(".html") && files.push(p); } })(DIST);
 
@@ -22,7 +23,8 @@ for (const f of files) {
   const desc = unesc((h.match(/<meta name="description" content="([^"]*)"/) || [])[1] || "");
   if (!title) err("missing <title>"); else if (title.length > 65) err(`title ${title.length} chars`);
   if (!desc) err("missing meta description"); else if (desc.length < 70 || desc.length > 165) err(`description ${desc.length} chars`);
-  if (rel !== "404.html" && !/<link rel="canonical" href="https:\/\/tuljabhavanienterprises\.in[^"]*">/.test(h)) err("missing canonical");
+  if (rel !== "404.html" && !h.includes(`<link rel="canonical" href="${SITE_URL}`)) err(`missing canonical on ${SITE_URL}`);
+  if (rel === "404.html" && !h.includes('<meta name="robots" content="noindex">')) err("404 page is not noindex");
   const h1 = (h.match(/<h1[\s>]/g) || []).length; if (h1 !== 1) err(`${h1} <h1> elements`);
   if (/ style="/.test(h.replace(/<svg class="sprite"[^>]*>/, ""))) err("inline style attribute (blocked by CSP)");
   if (!/<html lang="en-IN">/.test(h)) err("missing lang");

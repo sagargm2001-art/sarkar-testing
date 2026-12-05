@@ -1,4 +1,6 @@
-# tuljabhavanienterprises.in: rebuild
+# aaplesarkarsevamumbai.com
+
+The live website of Tuljabhavani Enterprises (Aaple Sarkar Seva Kendra, Worli), served at **https://aaplesarkarsevamumbai.com** from Cloudflare Pages. Every push to `main` deploys it (see section 4). It began as the `feature/3d-service-galaxy` branch of github.com/sagargm2001-art/tulajabhavani_website.
 
 A static, multi-page rebuild of the Tuljabhavani Enterprises website (a document and government-services centre in Worli, Mumbai). It has no framework and no dependencies, and it makes no third-party requests on page load.
 
@@ -73,7 +75,7 @@ The aim is a "look at this" moment that people show each other, and every servic
 - [ ] **Opening hours.** The current hours are a sample (Mon–Sat 10–7). Set `hours.confirmed: true` in `src/data/site.json`, which also removes the "please call before visiting" note.
 - [ ] **Fees and processing times** per service (`fee`, `processingTime` in `src/data/services.json`). They show "Ask us" and "Varies" until they are filled in.
 - [ ] **Caste Validity document list.** The old page had none, so I wrote a general list; it needs checking.
-- [ ] **Domain email** (for example `info@tuljabhavanienterprises.in` on Zoho Mail's free plan) to replace `mssetu.gov@gmail.com`. Then set `email`.
+- [ ] **Domain email** (for example `info@aaplesarkarsevamumbai.com` on Zoho Mail's free plan) to replace `mssetu.gov@gmail.com`. Then set `email`.
 - [ ] **Centre ID and authorisation.** The header and footer now show the Aaple Sarkar and Maha e-Seva Kendra logo, which tells visitors this is an authorised centre. Confirm the owner holds that authorisation and set `centreId` (the footer then says "Aaple Sarkar Seva Kendra, Centre ID …"). If they are not authorised, remove the logo: delete `src/data/logo.json` and rebuild.
 - [ ] **Map coordinates** (`geo`) and the **Google review link** (`googleReviewUrl`) from their Google Business Profile.
 - [ ] **Copy on the home and about pages**: "documents checked before filing", "updates on WhatsApp" and "clear about cost". Make sure the owner agrees these are true.
@@ -82,16 +84,23 @@ The aim is a "look at this" moment that people show each other, and every servic
 - [ ] **Kalachowki branch** (Building No. 11, Abhyudaya Nagar, 400033). The address comes from the owner's banner. Confirm it, and give it its own Google Business Profile if it is a staffed office.
 - [ ] Real photos of the shop front and counter (optional). Add them as WebP files under 100 KB each, with `width`/`height` set.
 
-## 4. Deploy (Cloudflare Pages, free)
+## 4. Deploy: aaplesarkarsevamumbai.com on Cloudflare Pages (free)
 
-1. **The domain comes first.** It is registered to Smart Info Technology and expires on **13 Dec 2026**. It must be renewed and moved into the owner's name before anything else.
-2. Cloudflare Pages → Create project → upload `dist/` (or connect a Git repo with build command `node build.mjs` and output directory `dist`). `_headers` and `_redirects` are picked up automatically, and Netlify reads the same files.
-3. Test on `*.pages.dev`: every Call and WhatsApp link on a real phone, the form, and the checklist share.
-4. Add a custom domain: apex `tuljabhavanienterprises.in`, plus a redirect from `www` to the apex (Cloudflare redirect rule). **Copy the existing MX records first** if any mailbox is in use.
-5. Search Console: re-verify through DNS, submit `https://tuljabhavanienterprises.in/sitemap.xml`, and watch coverage for 4–6 weeks. Update the website link in the Google Business Profile.
-6. Run PageSpeed Insights on the live URL (mobile and desktop).
+Cloudflare Pages connects to this (private) repo and rebuilds the site on every push to `main`. It reads `_headers` (CSP, HSTS) and `_redirects` from `dist/` as they are.
 
-**Shareable preview (GitHub Pages):** every push to `main` runs `.github/workflows/pages.yml`. It builds and checks the site, then builds a preview with `PAGES_URL=https://<owner>.github.io/<repo>` and publishes it to the `gh-pages` branch. In that build all links carry the `/<repo>/` prefix, WhatsApp previews point at the preview, and every page is `noindex` so Google never sees it as a copy of the real site. GitHub Pages ignores `_headers` and `_redirects`, so the CSP and security headers only apply on Cloudflare Pages or Netlify.
+1. **Cloudflare project.** Workers & Pages → Create → **Pages** → Connect to Git → GitHub. Let the Cloudflare app see only `sagargm2001-art/aaplesarkarsevamumbai`. Then set:
+   production branch `main`; framework preset **None**; build command `node build.mjs && node tools/check.mjs`; output directory `dist`; environment variable `NODE_VERSION` = `22`.
+   If the checks fail, the deploy stops and the live site stays as it was.
+2. **Test on `<project>.pages.dev`:** every Call and WhatsApp link on a real phone, the request form and the checklist share.
+3. **Domain (GoDaddy → Cloudflare).** First delete the GoDaddy **forwarding** on the domain. Then in Cloudflare: Add a domain → `aaplesarkarsevamumbai.com` → Free plan. Cloudflare gives you two nameservers: enter them in GoDaddy (Domain → DNS → Nameservers → *I'll use my own nameservers*). Wait for Cloudflare's "active" email.
+4. **Custom domains** in the Pages project: add `aaplesarkarsevamumbai.com` and `www.aaplesarkarsevamumbai.com`. Then Rules → Redirect Rules → the "Redirect from WWW to root" template (301). SSL is automatic.
+5. **Google.** In Search Console, add a Domain property for `aaplesarkarsevamumbai.com`; the TXT record verifies it in one click on Cloudflare. Submit `https://aaplesarkarsevamumbai.com/sitemap.xml`. Put the new address in the Google Business Profile.
+6. **Old domain** `tuljabhavanienterprises.in` (expires 13 Dec 2026; it holds the current Google ranking): renew it for a year and forward it to `https://aaplesarkarsevamumbai.com` with **301, keeping the path**. `_redirects` already maps the old `.php` pages. Then use Search Console's **Change of Address** from the old property to the new one. Copy its MX records first if any mailbox uses that domain.
+7. Run PageSpeed Insights on the live URL (mobile and desktop).
+
+Day to day: change files, `node build.mjs && node tools/check.mjs`, commit and push to `main`. Cloudflare deploys it within a minute or two. A branch you push other than `main` gets its own preview URL.
+
+`PAGES_URL=https://<owner>.github.io/<repo> node build.mjs` still builds a GitHub-Pages-style preview (links under `/<repo>/`, `noindex`), but this repo does not publish one.
 
 **Note:** the CSP pins the exact hash of the inline CSS. Always deploy the `dist/` that a single `node build.mjs` run produced. If you hand-edit CSS inside `dist/`, the browser will refuse to load it.
 
