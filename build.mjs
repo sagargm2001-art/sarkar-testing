@@ -451,7 +451,7 @@ ${mapBox()}
 <section class="sec" id="faq" aria-labelledby="faq-h"><div class="wrap">
 <div class="sec-head"><div><p class="kicker">Questions</p><h2 id="faq-h">Before you visit</h2></div></div>
 ${faqHtml}
-<div class="mt maxw">${disclaimer}</div>
+<div class="mt">${disclaimer}</div>
 </div></section>`,
 });
 

@@ -10,6 +10,9 @@
 @media (min-width:600px){.gx{--cw:148px;--core:88px;--gx-h:clamp(440px,calc(var(--vh) - 300px),700px)}}
 @media (min-width:960px){.gx{--cw:166px;--core:104px;--gx-h:clamp(480px,calc(var(--vh) - 196px),720px);padding:26px 0 22px}}
 
+.gx .wrap{max-width:1120px;padding-inline:16px} /* the globe keeps its own width while the rest of the site goes full width */
+@media (min-width:720px){.gx .wrap{padding-inline:24px}}
+
 /* heading: just the kicker (the h2 is for screen readers) */
 .gx-head{text-align:center;max-width:720px;margin:0 auto 4px}
 .gx-kicker{display:inline-flex;align-items:center;gap:10px;font-size:.76rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#ffb27a;margin:0}
