@@ -1,34 +1,20 @@
 /* 3D service galaxy: the first thing on the home page. Without JS: a grid of service links on a night sky.
    With src/galaxy.js: .gx-on, and the cards orbit a dotted tricolour planet that keeps turning. */
-.gx{--vh:100vh;--cw:112px;--core:70px;--gx-h:clamp(380px,calc(var(--vh) - 380px),520px);position:relative;isolation:isolate;overflow:hidden;color:#fff;padding:22px 0 18px;
+.gx{--vh:100vh;--cw:112px;--core:70px;--gx-h:clamp(400px,calc(var(--vh) - 300px),600px);position:relative;isolation:isolate;overflow:hidden;color:#fff;padding:22px 0 18px;
   background:radial-gradient(110% 80% at 50% 62%,#16306a 0%,#0c1c45 38%,#070f27 72%,#050a1c 100%)}
 @supports (height:100svh){.gx{--vh:100svh}}
 .gx::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--tri);z-index:2}
 .gx::after{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;
   background:radial-gradient(38% 30% at 12% 22%,rgb(242 111 33/.22),transparent 70%),radial-gradient(34% 30% at 90% 82%,rgb(19 136 8/.24),transparent 70%),radial-gradient(30% 26% at 82% 14%,rgb(120 90 255/.14),transparent 70%)}
 .gx-sky{position:absolute;left:-40px;top:-40px;width:calc(100% + 80px);height:calc(100% + 80px);z-index:-1;pointer-events:none;opacity:.9}
-@media (min-width:600px){.gx{--cw:148px;--core:88px;--gx-h:clamp(440px,calc(var(--vh) - 380px),620px)}}
-@media (min-width:960px){.gx{--cw:166px;--core:104px;--gx-h:clamp(480px,calc(var(--vh) - 322px),700px);padding:28px 0 22px}}
+@media (min-width:600px){.gx{--cw:148px;--core:88px;--gx-h:clamp(440px,calc(var(--vh) - 300px),700px)}}
+@media (min-width:960px){.gx{--cw:166px;--core:104px;--gx-h:clamp(480px,calc(var(--vh) - 196px),720px);padding:26px 0 22px}}
 
-/* heading */
-.gx-head{text-align:center;max-width:720px;margin:0 auto 10px}
-.gx-kicker{display:inline-flex;align-items:center;gap:10px;font-size:.76rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#ffb27a;margin:0 0 6px}
+/* heading: just the kicker (the h2 is for screen readers) */
+.gx-head{text-align:center;max-width:720px;margin:0 auto 4px}
+.gx-kicker{display:inline-flex;align-items:center;gap:10px;font-size:.76rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#ffb27a;margin:0}
 .gx-kicker::before,.gx-kicker::after{content:"";width:26px;height:1px;background:currentColor;opacity:.7}
-.gx h2{color:#fff;font-size:clamp(1.75rem,1.2rem + 2.2vw,2.75rem);margin:0 0 4px}
-.gx h2 span{color:#ffb27a}
-.gx-mr{color:#c9d4ea;font-weight:600;margin:0}
-
-/* category chips (a scrolling row on phones) */
-.gx-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:6px 16px 8px;scroll-padding-inline:16px}
-.gx-chips::-webkit-scrollbar{display:none}
-@media (min-width:720px){.gx-chips{flex-wrap:wrap;justify-content:center;overflow:visible;margin:0 auto;padding:6px 0 8px}}
-.gx-chip{appearance:none;flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgb(255 255 255/.2);background:rgb(255 255 255/.06);color:#e9eef7;font:700 .9rem var(--font);cursor:pointer;white-space:nowrap;transition:background-color .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease}
-.gx-chip span{font-weight:800;color:#c9d4ea;font-variant-numeric:tabular-nums}
-.gx-chip i{width:9px;height:9px;border-radius:50%;background:var(--h);box-shadow:0 0 10px var(--h)}
-.gx-chip:hover{border-color:rgb(255 255 255/.5);background:rgb(255 255 255/.1)}
-.gx-chip[aria-pressed=true]{background:#fff;border-color:#fff;color:#0b1f4a;box-shadow:0 0 22px -4px var(--h,#ffb27a)}
-.gx-chip[aria-pressed=true] span{color:#0b1f4a}
-.gx-chip:focus-visible{outline:3px solid #ffb27a;outline-offset:2px}
+@media (max-width:599px){.gx-kicker{letter-spacing:.08em;gap:8px}.gx-kicker::before,.gx-kicker::after{width:14px}}
 
 /* category hues, light enough to glow on the night sky */
 .gx [data-c=cert]{--h:#ff9a4d;--ha:rgb(255 154 77/.16);--hb:rgb(255 154 77/.55)}
@@ -95,19 +81,9 @@
 }
 @media (prefers-reduced-motion:reduce){.gx-on .gx-core{cursor:inherit}.gx-on .gx-core:hover{scale:none}}
 .gx-paused .gx-core::before,.gx-paused .gx-core::after{animation-play-state:paused}
-/* a category is picked: the others fade back and can't be tapped */
-.gx-on[data-cat] .gx-item{transition:filter .3s ease}
-.gx-on[data-cat=cert] .gx-item:not([data-c=cert]),.gx-on[data-cat=biz] .gx-item:not([data-c=biz]),.gx-on[data-cat=legal] .gx-item:not([data-c=legal]),.gx-on[data-cat=id] .gx-item:not([data-c=id]),.gx-on[data-cat=other] .gx-item:not([data-c=other]){pointer-events:none;filter:grayscale(1)}
-
-/* hint + pause: above the globe on phones and tablets (the call/WhatsApp buttons float over the bottom-right of the
-   screen), over the globe's bottom-left corner on wide screens */
-.gx-ctl{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
-@media (max-width:959px){
-  .gx .wrap{display:flex;flex-direction:column}
-  .gx-head{order:1}.gx-chips{order:2}.gx-ctl{order:3}.gx-stage{order:4;width:100%}.gx-foot{order:5}
-  .gx-hint{font-size:.8rem;padding:5px 12px 5px 9px}
-  .gx-play{min-height:40px;padding:0 14px 0 11px;font-size:.84rem}
-}
+/* hint + pause: under the globe on phones and tablets, over its bottom-left corner on wide screens. On small screens
+   Pause comes first, and on phones the row and the line under it stay left of the floating call/WhatsApp buttons */
+.gx-ctl{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:8px 0 0}
 @media (min-width:960px){.gx-ctl{position:relative;z-index:120;justify-content:flex-start;width:max-content;margin:-56px 4px 12px}}
 .gx-hint{display:inline-flex;align-items:center;gap:8px;font-size:.86rem;font-weight:650;color:#c9d4ea;background:rgb(8 16 40/.6);border:1px solid rgb(255 255 255/.14);border-radius:999px;padding:6px 14px 6px 10px;margin:0}
 .gx-hint .ico{width:1.05rem;height:1.05rem;color:#ffb27a}
@@ -118,6 +94,16 @@
 .gx-play:focus-visible{outline:3px solid #ffb27a;outline-offset:2px}
 .gx-play [data-i=play],.gx-play[data-paused] [data-i=pause]{display:none}
 .gx-play[data-paused] [data-i=play]{display:block}
+@media (max-width:959px){
+  .gx-play{order:-1}
+  .gx-hint{font-size:.8rem;padding:5px 12px 5px 9px}
+  .gx-play{min-height:40px;padding:0 14px 0 11px;font-size:.84rem}
+}
+@media (max-width:599px){
+  .gx-ctl{justify-content:flex-start;padding-right:64px}
+  .gx-play{width:44px;min-height:44px;padding:0;justify-content:center}
+  .gx-play [data-play-t]{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
 
 /* detail panel */
 .gx-panel{position:absolute;z-index:200;left:50%;top:50%;translate:-50% -50%;width:min(440px,calc(100% - 8px));max-height:calc(100% - 8px);overflow:auto;overscroll-behavior:contain;
@@ -159,3 +145,4 @@
 .gx-foot{text-align:center;color:#c9d4ea;font-size:.92rem;margin:12px 0 0}
 .gx-foot a{color:#fff;font-weight:700}
 .gx-foot a:hover{color:#ffb27a}
+@media (max-width:599px){.gx-foot{text-align:left;padding-right:64px}} /* clear of the call/WhatsApp buttons, in line with the row above */

@@ -356,7 +356,6 @@ const feature = (name, ext) => featureFiles[`${name}.${ext}`] ||= (() => {
 // dotted tricolour planet that keeps turning, with the services orbiting it.
 const galaxyHead = () => `<link rel="stylesheet" href="${feature("galaxy", "css")}"><script src="${feature("galaxy", "js")}" defer></script>`;
 const galaxy = () => {
-  const mr = new Intl.NumberFormat("mr-IN").format(services.length);
   const cats = Object.entries(site.categories);
   const mark = logoMeta ? `<img src="${hashedImg("logo", "mark-144")}" srcset="${hashedImg("logo", "mark-96")} 66w, ${hashedImg("logo", "mark-144")} 99w" sizes="(min-width: 960px) 40px, 30px" width="66" height="96" alt="" decoding="async">` : `<b>TE</b>`; // above the fold: not lazy
   const data = { cats: Object.fromEntries(cats.map(([k, c]) => [k, c.name])), items: services.map((s) => ({ c: s.category, s: s.summary, d: s.documents.slice(0, 4), x: s.documents.length })) };
@@ -367,8 +366,7 @@ const galaxy = () => {
   return `
 <section class="gx" id="explore" aria-labelledby="gx-h">
 <div class="wrap">
-<div class="gx-head"><p class="gx-kicker">${esc(site.descriptor)}</p><h2 id="gx-h">Explore all <span>${services.length}</span> services</h2><p class="gx-mr" lang="mr">आमच्या सर्व ${mr} सेवा, एकाच ठिकाणी</p></div>
-<div class="gx-chips gx-js" role="group" aria-label="Spin to a category"><button class="gx-chip" type="button" data-cat="" aria-pressed="true">All ${services.length}</button>${cats.map(([k, c]) => `<button class="gx-chip" type="button" data-cat="${k}" data-c="${k}" aria-pressed="false"><i aria-hidden="true"></i>${esc(c.name)} <span>${services.filter((s) => s.category === k).length}</span></button>`).join("")}</div>
+<div class="gx-head"><p class="gx-kicker">${esc(site.descriptor.split(",")[0])}, ${esc(site.address.city)}</p><h2 class="sr" id="gx-h">Explore all ${services.length} services</h2></div>
 <div class="gx-stage" data-galaxy>
 <div class="gx-core" aria-hidden="true">${mark}</div>
 <ul class="gx-list">${services.map((s, i) => `<li class="gx-item" data-c="${s.category}"><a class="gx-card" href="${svcUrl(s)}" data-i="${i}"><span class="gx-ico">${ic(CAT_ICON[s.category])}</span><span class="gx-txt"><b>${esc(s.name)}</b><small lang="mr">${esc(s.nameMr)}</small></span></a></li>`).join("")}</ul>

@@ -17,7 +17,6 @@
   let reduce = reduceQ.matches;
   const panel = $(".gx-panel");
   const P = (k) => $(`[data-p="${k}"]`, panel);
-  const chips = Array.from(sec.querySelectorAll(".gx-chip"));
   const core = $(".gx-core", stage);
   const playBtn = $("[data-play]");
   const RGB = { cert: "255,154,77", biz: "95,211,138", legal: "143,182,255", id: "196,161,255", other: "90,209,220" };
@@ -124,7 +123,7 @@
   const SPIN = 0.00021, AXIS = unit([0.14, 1, 0]);
   const BURST = 1250, STAGGER = 24, IMPLODE = 320;
   let paused = false, clock = 0, spinDir = -1, spinK = 0, vx = 0, vy = 0, tw = null, boostAt = 0;
-  let burstT0 = -1, implodeT0 = -1, hover = -1, focusIn = false, cur = "", openI = -1;
+  let burstT0 = -1, implodeT0 = -1, hover = -1, focusIn = false, openI = -1;
   let tiltX = 0, tiltY = 0, tgtX = 0, tgtY = 0, settling = false;
   let dragging = false, moved = false, pid = null, downX = 0, downY = 0, lastX = 0, lastY = 0, lastT = 0;
   const X = new Float32Array(N), Y = new Float32Array(N), T = new Float32Array(N), pop = new Float32Array(N);
@@ -167,7 +166,7 @@
   const spawnPulse = () => {
     if (pulses.length >= 8 || openI >= 0) return;
     const ok = [];
-    edges.forEach(([i, j], n) => { if (T[i] > 0.5 && T[j] > 0.5 && (!cur || (cat[i] === cur && cat[j] === cur))) ok.push(n); });
+    edges.forEach(([i, j], n) => { if (T[i] > 0.5 && T[j] > 0.5) ok.push(n); });
     if (ok.length) pulses.push({ e: ok[(Math.random() * ok.length) | 0], t: 0, dur: 700 + Math.random() * 700, rev: Math.random() < 0.5 });
   };
   const spawnShooter = () => {
@@ -177,7 +176,7 @@
   const ping = (now) => { // the service nearest the front sends out a ring
     if (hover >= 0 || dragging || openI >= 0 || bursting(now)) return;
     let best = -1;
-    for (let i = 0; i < N; i++) if ((!cur || cat[i] === cur) && T[i] > 0.82 && (best < 0 || T[i] > T[best])) best = i;
+    for (let i = 0; i < N; i++) if (T[i] > 0.82 && (best < 0 || T[i] > T[best])) best = i;
     if (best < 0) return;
     const a = cards[best];
     a.classList.remove("gx-ping");
@@ -232,7 +231,6 @@
       const s = (0.5 + (0.5 * (p - PMIN)) / (PMAX - PMIN)) * (0.35 + 0.65 * Math.min(1, b)) * (1 + 0.16 * h);
       let o = (0.12 + 0.88 * t ** 1.6) * seen;
       o += (seen - o) * h;
-      if (cur && cat[i] !== cur) o *= 0.3;
       X[i] = x; Y[i] = y; T[i] = t;
       const st = items[i].style;
       st.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%) scale(${s.toFixed(3)})`;
@@ -335,8 +333,7 @@
     for (const [i, j] of edges) {
       const a = Math.min(T[i], T[j]), lit = hover === i || hover === j;
       if (a < 0.4 && !lit) continue;
-      let alpha = lit ? 0.9 * k : ((a - 0.4) / 0.6) * 0.5 * k;
-      if (cur && (cat[i] !== cur || cat[j] !== cur)) alpha *= 0.2;
+      const alpha = lit ? 0.9 * k : ((a - 0.4) / 0.6) * 0.5 * k;
       g.lineWidth = lit ? 2 : 1.3;
       g.strokeStyle = cat[i] === cat[j] ? hue(cat[i], alpha) : `rgba(255,255,255,${alpha * 0.5})`;
       g.beginPath(); g.moveTo(X[i], Y[i]); g.lineTo(X[j], Y[j]); g.stroke();
@@ -528,22 +525,6 @@
     vx += d[1] * 0.0013; vy += d[0] * 0.0013;
     kick();
   });
-
-  /* ---------- category chips ---------- */
-  chips.forEach((b) => b.addEventListener("click", () => {
-    cur = b.dataset.cat || "";
-    chips.forEach((c) => c.setAttribute("aria-pressed", String(c === b)));
-    if (cur) {
-      stage.dataset.cat = cur;
-      const v = [0, 0, 0];
-      base.forEach((p, i) => { if (cat[i] === cur) { const w = ap(p); v[0] += w[0]; v[1] += w[1]; v[2] += w[2]; } });
-      toFront(v, 1000);
-    } else {
-      delete stage.dataset.cat;
-    }
-    kick();
-    if (reduce) draw(performance.now());
-  }));
 
   /* ---------- start ---------- */
   stage.classList.add("gx-on");
