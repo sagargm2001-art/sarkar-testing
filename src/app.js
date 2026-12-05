@@ -189,38 +189,55 @@
   }
 
   /* ---------- enquiry form → WhatsApp ---------- */
+  // No backend: the request is written into a WhatsApp (or SMS) message to the centre's number and the
+  // visitor taps Send. Name, contact number and service are required. The contact number is in the message
+  // text, so the centre can call back even if the visitor's WhatsApp is on a different number.
   $$("[data-enquiry]").forEach((form) => {
     const msg = $("[data-form-msg]", form);
+    const field = (n) => form.elements.namedItem(n);
     const setErr = (el, text) => {
       el.setAttribute("aria-invalid", text ? "true" : "false");
       const e = $("#" + el.getAttribute("aria-describedby").split(" ")[0]);
       if (e) e.textContent = text || "";
     };
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const name = form.elements.namedItem("name");
-      const phone = form.elements.namedItem("phone");
-      const service = form.elements.namedItem("service");
-      const note = form.elements.namedItem("text");
-      const digits = phone.value.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
-      let bad = null;
-      setErr(name, name.value.trim() ? "" : "Please enter your name.");
-      if (!name.value.trim()) bad = bad || name;
-      const okPhone = /^[6-9]\d{9}$/.test(digits);
-      setErr(phone, okPhone ? "" : "Enter a 10-digit mobile number.");
-      if (!okPhone) bad = bad || phone;
-      if (bad) { bad.focus(); return; }
-      const text = [
-        `Hello ${site.name}, I need help with: ${service && service.value ? service.value : "a service"}.`,
-        `Name: ${name.value.trim()}`,
-        `Mobile: ${digits}`,
-        note && note.value.trim() ? `Message: ${note.value.trim()}` : "",
-      ].filter(Boolean).join("\n");
-      const url = `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(text)}`;
-      const w = window.open(url, "_blank", "noopener");
-      if (!w) location.href = url;
-      if (msg) msg.textContent = "Opening WhatsApp… If nothing happens, call us on " + site.phone + ".";
+    const digitsOf = (v) => v.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
+    const problems = () => [
+      [field("name"), field("name").value.trim() ? "" : "Please enter your name."],
+      [field("phone"), /^[6-9]\d{9}$/.test(digitsOf(field("phone").value)) ? "" : "Enter a 10-digit mobile number."],
+      [field("service"), field("service").value ? "" : "Please choose the service you need."],
+    ];
+    // Once a field has shown an error, clear it as soon as the visitor fixes it (a <select> fires "input" too).
+    form.addEventListener("input", (e) => {
+      const hit = problems().find(([el]) => el === e.target);
+      if (hit && e.target.getAttribute("aria-invalid") === "true" && !hit[1]) setErr(e.target, "");
     });
+    const send = (via) => {
+      let bad = null;
+      problems().forEach(([el, text]) => { setErr(el, text); if (text && !bad) bad = el; });
+      if (bad) { bad.focus(); return; }
+      const note = field("text").value.trim();
+      const text = [
+        `Hello ${site.name}, I want to request a service.`,
+        `Service needed: ${field("service").value}`,
+        `Name: ${field("name").value.trim()}`,
+        `Contact number: ${digitsOf(field("phone").value)}`,
+        note ? `Message: ${note}` : "",
+      ].filter(Boolean).join("\n");
+      if (via === "sms") {
+        // "?&body=" is the form both Android and iPhone messages apps read.
+        location.href = `sms:${site.tel}?&body=${encodeURIComponent(text)}`;
+        if (msg) msg.textContent = "Opening your messages app… Tap Send there. If nothing happens, call us on " + site.phone + ".";
+        return;
+      }
+      const url = `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(text)}`;
+      // Not the "noopener" feature: with it window.open always returns null, and the fallback would open WhatsApp twice.
+      const w = window.open(url, "_blank");
+      if (w) w.opener = null; else location.href = url; // popup blocked: go in this tab
+      if (msg) msg.textContent = "Opening WhatsApp… Tap Send there. If nothing happens, call us on " + site.phone + ".";
+    };
+    form.addEventListener("submit", (e) => { e.preventDefault(); send("wa"); });
+    const sms = $("[data-sms]", form);
+    if (sms) { sms.hidden = false; sms.addEventListener("click", () => send("sms")); }
   });
 
   /* ---------- trust numbers: count up once when they scroll into view ---------- */

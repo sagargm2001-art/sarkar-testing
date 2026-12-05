@@ -125,7 +125,7 @@ const minCss = (c) => c.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").re
 const css = minCss(readFileSync(join(SRC, "styles.css"), "utf8"));
 const js = readFileSync(join(SRC, "app.js"), "utf8");
 const jsName = `assets/app.${sha(js, "hex").slice(0, 10)}.js`;
-const siteData = JSON.stringify({ name: site.name, phone: site.phoneDisplay, whatsapp: site.whatsapp, hours: site.hours.week });
+const siteData = JSON.stringify({ name: site.name, phone: site.phoneDisplay, tel: site.phoneE164, whatsapp: site.whatsapp, hours: site.hours.week });
 
 /* ---------------- structured data ---------------- */
 const BIZ_ID = site.url + "/#business";
@@ -296,16 +296,22 @@ const steps = [
 ];
 const stepsHtml = `<ol class="steps">${steps.map(([h, p]) => `<li class="reveal"><h3>${h}</h3><p>${p}</p></li>`).join("")}</ol>`;
 
+// Enquiry / service request form (Contact page and every service page). There is no backend: src/app.js
+// checks the required fields (name, contact number, service) and opens WhatsApp, or the SMS app, with the
+// request already written, addressed to the centre's number. The visitor taps Send. The contact number is
+// typed in the message, so the centre can call back even when the visitor's WhatsApp is on another number.
+const req = '<span class="req" aria-hidden="true">*</span>';
 const enquiryForm = (preset = "") => `
 <form class="form" data-enquiry action="https://wa.me/${site.whatsapp}" method="get" target="_blank" novalidate>
+<p class="note mb-0">Fields marked ${req.replace(' aria-hidden="true"', "")} are required.</p>
 <div class="two">
-<div class="field"><label for="f-name">Your name</label><input id="f-name" name="name" autocomplete="name" required aria-describedby="e-name"><span class="err" id="e-name" aria-live="polite"></span></div>
-<div class="field"><label for="f-phone">Mobile number</label><input id="f-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" required aria-describedby="e-phone h-phone" placeholder="10-digit mobile"><small id="h-phone">We reply on this number.</small><span class="err" id="e-phone" aria-live="polite"></span></div>
+<div class="field"><label for="f-name">Your name ${req}</label><input id="f-name" name="name" autocomplete="name" required aria-describedby="e-name"><span class="err" id="e-name" aria-live="polite"></span></div>
+<div class="field"><label for="f-phone">Contact number ${req}</label><input id="f-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" required aria-describedby="e-phone h-phone" placeholder="10-digit mobile number"><small id="h-phone">We call you back on this number. It does not have to be your WhatsApp number.</small><span class="err" id="e-phone" aria-live="polite"></span></div>
 </div>
-<div class="field"><label for="f-service">Service</label><select id="f-service" name="service"><option value="">Choose a service</option>${services.map((s) => `<option${s.name === preset ? " selected" : ""}>${esc(s.name)}</option>`).join("")}<option>Something else</option></select></div>
+<div class="field"><label for="f-service">Service needed ${req}</label><select id="f-service" name="service" required aria-describedby="e-service"><option value="">Choose a service</option>${services.map((s) => `<option${s.name === preset ? " selected" : ""}>${esc(s.name)}</option>`).join("")}<option>Something else</option></select><span class="err" id="e-service" aria-live="polite"></span></div>
 <div class="field"><label for="f-text">Message <span class="note">(optional)</span></label><textarea id="f-text" name="text" placeholder="For example: I need it for college admission."></textarea></div>
-<div class="btn-row"><button class="btn btn-wa" type="submit">${ic("chat")}Send on WhatsApp</button><a class="btn btn-ghost" href="${tel}">${ic("phone")}Or call ${esc(site.phoneDisplay)}</a></div>
-<p class="note" data-form-msg aria-live="polite">Your details go straight to our WhatsApp. This website does not store them.</p>
+<div class="btn-row"><button class="btn btn-wa" type="submit">${ic("chat")}Send on WhatsApp</button><button class="btn btn-ghost btn-sms" type="button" data-sms data-js hidden>${ic("chat")}No WhatsApp? Send as SMS</button></div>
+<p class="note" data-form-msg aria-live="polite">Your details go straight to our WhatsApp. This website does not store them. Or call <a href="${tel}">${esc(site.phoneDisplay)}</a>.</p>
 </form>`;
 
 const faqs = [
@@ -520,6 +526,12 @@ ${board(s, "top")}
 <div class="btn-row no-print" data-js hidden><button class="btn btn-wa btn-sm" type="button" data-share>${ic("share")}Share list on WhatsApp</button><button class="btn btn-ghost btn-sm" type="button" data-print>${ic("print")}Print</button><button class="btn btn-ghost btn-sm" type="button" data-reset>Clear ticks</button></div>
 <p class="note mt-s mb-0">${s.documentsNeedReview ? "Requirements differ by category and purpose. " : ""}Rules change from time to time. We confirm the final list for your case before you start collecting papers. Your ticks are saved only on this device.</p>
 </form>
+<section class="request no-print" id="request" aria-labelledby="request-h">
+<h2 id="request-h">Fill Out Your Service Request Form</h2>
+<span class="mr" lang="mr">सेवा विनंती फॉर्म भरा</span>
+<p class="note">Send us your name, contact number and the service you need. It opens WhatsApp with your request already written. Just tap Send and we will call you back.</p>
+${enquiryForm(s.name)}
+</section>
 <h2>About this service</h2>
 ${s.intro.map((p) => `<p>${esc(p)}</p>`).join("")}
 ${sections}
@@ -631,7 +643,7 @@ emit("/privacy-policy", "privacy-policy.html", {
 </div></section>
 <section class="sec pt-xs"><div class="wrap"><article class="prose maxw">
 <h2>This website</h2>
-<p>This website does not use cookies, advertising trackers or analytics that identify you. The enquiry form does not send anything to our server: it opens WhatsApp on your phone with your message filled in, and you choose whether to send it. Document checklist ticks are saved only in your own browser.</p>
+<p>This website does not use cookies, advertising trackers or analytics that identify you. The enquiry and service request forms do not send anything to our server: they open WhatsApp (or, if you choose, your SMS app) on your phone with your message filled in, and you choose whether to send it. Document checklist ticks are saved only in your own browser.</p>
 <h2>Information you give us</h2>
 <p>When you contact us or apply for a service, we collect only what the application needs, such as your name, mobile number, address and the documents the government department requires. We use this information only to prepare, file and follow up your application, and to contact you about it.</p>
 <h2>Sharing</h2>

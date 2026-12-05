@@ -277,6 +277,12 @@ address{font-style:normal;line-height:1.6;margin-bottom:16px}
 .checklist{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--navy);border-radius:16px;padding:20px;margin:8px 0 18px;box-shadow:var(--shadow)}
 .checklist-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
 .checklist h2{margin:0;font-size:1.3rem}
+/* service request form on every service page (opens WhatsApp or SMS; no backend) */
+.request{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--green-text);border-radius:16px;padding:20px;margin:8px 0 18px;box-shadow:var(--shadow);scroll-margin-top:96px}
+.request h2{margin:0;font-size:1.3rem}
+.request .mr{display:block;color:var(--saffron-text);font-weight:600;margin:2px 0 10px}
+.req{color:#b42318;font-weight:800}
+@media (hover:hover) and (pointer:fine){.btn-sms{display:none}} /* SMS fallback is for phones only */
 .progress{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin:14px 0 6px}
 .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff9933,#138808);border-radius:inherit;transition:width .35s ease}
 .progress-label{font-size:.9rem;color:var(--muted);font-weight:650}
@@ -339,7 +345,7 @@ address{font-style:normal;line-height:1.6;margin-bottom:16px}
 
 /* form */
 .form{display:grid;gap:14px}
-.field{display:grid;gap:6px}
+.field{display:grid;gap:6px;align-content:start} /* side by side, a field with a hint must not stretch its neighbour's input */
 .field label{font-weight:700;font-size:.95rem;color:var(--navy)}
 .field input,.field select,.field textarea{width:100%;min-height:50px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);color:var(--text);font:500 1rem var(--font);padding:12px 14px}
 .field textarea{min-height:110px;resize:vertical}
