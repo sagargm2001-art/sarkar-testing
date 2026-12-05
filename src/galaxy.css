@@ -84,10 +84,11 @@
 }
 @media (prefers-reduced-motion:reduce){.gx-on .gx-core{cursor:inherit}.gx-on .gx-core:hover{scale:none}}
 .gx-paused .gx-core::before,.gx-paused .gx-core::after{animation-play-state:paused}
-/* hint + pause: under the globe on phones and tablets, over its bottom-left corner on wide screens. On small screens
-   Pause comes first, and on phones the row and the line under it stay left of the floating call/WhatsApp buttons */
+/* hint + pause: under the globe on phones and tablets, over its bottom-right corner on wide screens (the floating
+   call/WhatsApp buttons are bottom left). On small screens Pause comes first, and on phones the row and the line
+   under it sit to the right, clear of those buttons */
 .gx-ctl{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:8px 0 0}
-@media (min-width:960px){.gx-ctl{position:relative;z-index:120;justify-content:flex-start;width:max-content;margin:-56px 4px 12px}}
+@media (min-width:960px){.gx-ctl{position:relative;z-index:120;justify-content:flex-start;width:max-content;margin:-56px 4px 12px auto}}
 .gx-hint{display:inline-flex;align-items:center;gap:8px;font-size:.86rem;font-weight:650;color:#c9d4ea;background:rgb(8 16 40/.6);border:1px solid rgb(255 255 255/.14);border-radius:999px;padding:6px 14px 6px 10px;margin:0}
 .gx-hint .ico{width:1.05rem;height:1.05rem;color:#ffb27a}
 .gx-play{appearance:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px 0 14px;border-radius:999px;border:1px solid rgb(255 255 255/.22);background:rgb(8 16 40/.6);color:#e9eef7;font:700 .88rem var(--font);cursor:pointer;transition:border-color .2s ease,background-color .2s ease}
@@ -103,7 +104,7 @@
   .gx-play{min-height:40px;padding:0 14px 0 11px;font-size:.84rem}
 }
 @media (max-width:599px){
-  .gx-ctl{justify-content:flex-start;padding-right:64px}
+  .gx-ctl{justify-content:flex-end;padding-left:64px}
   .gx-play{width:44px;min-height:44px;padding:0;justify-content:center}
   .gx-play [data-play-t]{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 }
@@ -146,6 +147,6 @@
 }
 
 .gx-foot{text-align:center;color:#c9d4ea;font-size:.92rem;margin:12px 0 0}
-.gx-foot a{color:#fff;font-weight:700}
+.gx-foot a{color:#fff;font-weight:700;white-space:nowrap}
 .gx-foot a:hover{color:#ffb27a}
-@media (max-width:599px){.gx-foot{text-align:left;padding-right:64px}} /* clear of the call/WhatsApp buttons, in line with the row above */
+@media (max-width:599px){.gx-foot{text-align:right;padding-left:64px}} /* clear of the call/WhatsApp buttons, in line with the row above */

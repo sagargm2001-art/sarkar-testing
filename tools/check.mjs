@@ -54,6 +54,8 @@ const pairs = {
   // stat cards: navy-deep + 9% white (hover state, the lightest case) = #213359
   stats: [["stats Marathi line", "#ffb27a", "#0b1f4a"], ["stat label", "#e9eef7", "#213359"], ["stat Marathi label", "#b8c4da", "#213359"], ["stats note", "#b8c4da", "#0b1f4a"]],
   // 3D galaxy (src/galaxy.css): night sky at its lightest (#16306a, centre of the radial), cards' lighter end #1d2f60
+  // "All services" board on service pages: navy head (Pause hover = navy + 12% white), current row saffron-soft, hover navy-soft
+  board: [["heading on navy", "#ffffff", "#12306b"], ["Pause on hover", "#ffffff", "#2e497d"], ["name, current row", "#12306b", "#fff1e6"], ["Marathi, current row", "#4a5873", "#fff1e6"], ["This page pill", "#b34100", "#ffffff"], ["name on hover", "#b34100", "#e8eef9"], ["Marathi on hover", "#4a5873", "#e8eef9"]],
   galaxy: [["kicker on sky", "#ffb27a", "#16306a"], ["hint, foot", "#c9d4ea", "#16306a"], ["card name", "#ffffff", "#1d2f60"], ["card Marathi", "#c9d4ea", "#1d2f60"], ["Pause button", "#e9eef7", "#16306a"]],
 };
 for (const [mode, list] of Object.entries(pairs)) for (const [name, fg, bg] of list) {

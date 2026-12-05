@@ -253,6 +253,78 @@
     stats.forEach((el) => io.observe(el));
   }
 
+  /* ---------- "All services" board on service pages ---------- */
+  // Scrolls upward without end, like the notice boards on government sites. The links are already
+  // in the HTML (a plain scrolling box without JS); this adds a hidden second copy for a seamless
+  // loop and moves the pair. Mouse hover, keyboard focus or the Pause button stop it (WCAG 2.2.2).
+  // With reduced motion it still moves, more slowly, like the globe on the home page.
+  $$("[data-tick]").forEach((box) => {
+    const view = $(".tick-view", box), list = $("ul", view), btn = $("[data-tick-play]", box);
+    const items = Array.from(list.children);
+    if (!btn || items.length < 4 || !("IntersectionObserver" in window)) return;
+    const slow = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let ready = false, seen = false, hover = false, focus = false, paused = false;
+    let pos = 0, loop = 1, last = 0, raf = 0;
+    const place = () => { list.style.transform = `translate3d(0,${-pos}px,0)`; };
+    const measure = () => { loop = list.children[items.length].offsetTop - items[0].offsetTop || 1; };
+    const moving = () => seen && !hover && !focus && !paused && !document.hidden;
+    const frame = (t) => {
+      raf = 0;
+      if (!moving()) { last = 0; return; }
+      pos += (last ? Math.min(t - last, 50) : 0) * (slow.matches ? 0.018 : 0.03); // px per ms
+      last = t;
+      if (pos >= loop) pos -= loop; else if (pos < 0) pos += loop;
+      place();
+      raf = requestAnimationFrame(frame);
+    };
+    const sync = () => {
+      if (moving()) { if (!raf) raf = requestAnimationFrame(frame); return; }
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0; last = 0;
+    };
+    const setup = () => {
+      ready = true;
+      items.forEach((li) => {
+        const copy = li.cloneNode(true);
+        copy.setAttribute("aria-hidden", "true");
+        $$("a", copy).forEach((a) => { a.tabIndex = -1; });
+        list.append(copy);
+      });
+      box.classList.add("is-live");
+      view.scrollTop = 0;
+      btn.hidden = false;
+      measure();
+    };
+    // Only runs while on screen; the copy is made the first time it shows (the hidden board never pays).
+    new IntersectionObserver((entries) => {
+      seen = entries[entries.length - 1].isIntersecting;
+      if (seen && !ready) setup();
+      sync();
+    }).observe(view);
+    view.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { hover = true; sync(); } });
+    view.addEventListener("pointerleave", () => { hover = false; sync(); });
+    // Tabbing in: stop, and bring the focused link fully into view (the browser would scroll the box instead).
+    view.addEventListener("focusin", (e) => {
+      focus = true; sync();
+      const li = e.target.closest("li");
+      if (!li || !ready) return;
+      view.scrollTop = 0;
+      const top = li.offsetTop - items[0].offsetTop, h = li.offsetHeight, room = view.clientHeight, pad = 22;
+      if (top - pos < pad) pos = Math.max(0, top - pad);
+      else if (top + h - pos > room - pad) pos = top + h - room + pad;
+      place();
+    });
+    view.addEventListener("focusout", (e) => { if (!view.contains(e.relatedTarget)) { focus = false; sync(); } });
+    btn.addEventListener("click", () => {
+      paused = !paused;
+      btn.toggleAttribute("data-paused", paused);
+      $("[data-tick-t]", btn).textContent = paused ? "Play" : "Pause";
+      sync();
+    });
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("resize", () => { if (ready) { measure(); pos %= loop; place(); } });
+  });
+
   /* ---------- map facade (no Google requests until asked) ---------- */
   $$("[data-map]").forEach((btn) => btn.addEventListener("click", () => {
     const box = btn.closest(".map");

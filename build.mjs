@@ -171,8 +171,8 @@ const disclaimer = `<div class="notice">${ic("info")}<p><strong>${esc(site.name)
 
 // Floating Call + WhatsApp buttons (the old site had these too). `waHref` lets a service page prefill its own message.
 const fab = (waHref) => `<nav class="fab" aria-label="Quick contact">
-<a class="fab-btn fab-call" href="${tel}" aria-label="Call ${esc(site.phoneDisplay)}"><span class="fab-lbl" aria-hidden="true">Call ${esc(site.phoneDisplay)}</span><span class="fab-ico">${ic("phone")}</span></a>
-<a class="fab-btn fab-wa" href="${waHref}" ${ext} aria-label="Chat on WhatsApp"><span class="fab-lbl" aria-hidden="true">Chat on WhatsApp</span><span class="fab-ico">${ic("whatsapp")}</span></a>
+<a class="fab-btn fab-call" href="${tel}" aria-label="Call ${esc(site.phoneDisplay)}"><span class="fab-ico">${ic("phone")}</span><span class="fab-lbl" aria-hidden="true">Call ${esc(site.phoneDisplay)}</span></a>
+<a class="fab-btn fab-wa" href="${waHref}" ${ext} aria-label="Chat on WhatsApp"><span class="fab-ico">${ic("whatsapp")}</span><span class="fab-lbl" aria-hidden="true">Chat on WhatsApp</span></a>
 </nav>`;
 
 const footer = (waHref = waGeneral) => `
@@ -469,10 +469,23 @@ emit("/services", "services.html", {
 <section class="sec pt-xs"><div class="wrap">${desk({ search: true, level: 2 })}</div></section>`,
 });
 
+// "All services" board on every service page: a list that scrolls upward without end, like the
+// notice boards on government sites (src/app.js moves it; without JS it is a plain scrolling list).
+// It is in the page twice: beside the title on desktop ("top") and after the page on phones ("end").
+// CSS shows one of the two, so a screen reader or keyboard only ever meets one.
+const board = (cur, where) => {
+  const pause = '<svg class="ico" data-i="pause" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>';
+  const play = '<svg class="ico" data-i="play" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5.5v13L18.5 12z"/></svg>';
+  return `<section class="tick tick-${where}" data-tick aria-labelledby="tick-h-${where}">
+<div class="tick-head"><h2 id="tick-h-${where}">${ic("list")}All ${services.length} services</h2><button class="tick-play" type="button" data-tick-play hidden>${pause}${play}<span data-tick-t>Pause</span><span class="sr"> the scrolling list</span></button></div>
+<div class="tick-view"><ul class="tick-list">${services.map((r) => `<li><a href="${svcUrl(r)}"${r.slug === cur.slug ? ' aria-current="page"' : ""}>${ic(CAT_ICON[r.category] || "doc")}<span class="tick-t">${esc(r.name)}<small lang="mr">${esc(r.nameMr)}</small></span>${r.slug === cur.slug ? '<span class="tick-here" aria-hidden="true">This page</span>' : ""}</a></li>`).join("")}</ul></div>
+<a class="tick-all" href="/services">See all services as a list${ic("arrow")}</a>
+</section>`;
+};
+
 // Service pages
 for (const s of services) {
   const cat = site.categories[s.category];
-  const related = services.filter((x) => x.category === s.category && x.slug !== s.slug).slice(0, 6);
   const waSvc = wa(`Hello ${site.name}, I need help with ${s.name}. Please tell me the documents and fee.`);
   let title = `${s.name} in Worli, Mumbai – Documents & Help | Tuljabhavani`;
   if (title.length > 65) title = `${s.name.replace(/\s*\(.*\)/, "")} in Mumbai – Documents & Help | Tuljabhavani`;
@@ -487,12 +500,15 @@ for (const s of services) {
       { "@context": "https://schema.org", "@type": "Service", name: s.name, alternateName: s.nameMr, description: s.summary, serviceType: s.name, url: abs(svcUrl(s)), provider: { "@id": BIZ_ID }, areaServed: { "@type": "City", name: "Mumbai" }, category: cat.name },
     ],
     body: `
-<section class="phead"><div class="wrap">
+<section class="phead"><div class="wrap phead-in">
+<div class="phead-main">
 <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/services">Services</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
 <h1>${esc(s.name)}</h1>
 <span class="mr" lang="mr">${esc(s.nameMr)}</span>
 <p class="lede">${esc(s.summary)}</p>
 <div class="btn-row"><a class="btn btn-wa" href="${waSvc}" ${ext}>${ic("chat")}Ask about this on WhatsApp</a><a class="btn btn-ghost" href="${tel}">${ic("phone")}Call ${esc(site.phoneDisplay)}</a></div>
+</div>
+${board(s, "top")}
 </div></section>
 <div class="wrap detail">
 <article class="prose">
@@ -511,7 +527,7 @@ ${sections}
 <ol>${steps.map(([h, p]) => `<li><strong>${h}.</strong> ${p}</li>`).join("")}</ol>
 ${disclaimer}
 </article>
-<aside class="aside" aria-label="Contact and related services">
+<aside class="aside" aria-label="Contact and visit details">
 <div class="cta-card"><h2>Need help with ${esc(s.name.replace(/\s*\(.*\)/, ""))}?</h2><p>Send us a message with what you have. We will tell you what is missing and what it costs.</p>
 <div class="btn-row"><a class="btn btn-wa" href="${waSvc}" ${ext}>${ic("chat")}WhatsApp us</a><a class="btn btn-ghost" href="${tel}">${ic("phone")}Call ${esc(site.phoneDisplay)}</a></div></div>
 <div class="facts">
@@ -521,8 +537,8 @@ ${disclaimer}
 <div class="fact"><span>Where</span><b>Worli centre</b></div>
 </div>
 <div class="panel"><h3>${ic("pin")}Visit us</h3><address>${esc(site.address.line1)}, ${esc(site.address.line2)}, ${esc(site.address.locality)} ${esc(site.address.postalCode)}</address>${statusPill()}<p><a href="${directions}" ${ext}>Get directions</a></p></div>
-${related.length ? `<div class="panel"><h3>Related services</h3><ul class="related">${related.map((r) => `<li><a href="${svcUrl(r)}">${esc(r.name)}${ic("arrow")}</a></li>`).join("")}</ul></div>` : ""}
 </aside>
+${board(s, "end")}
 </div>`,
   });
 }
