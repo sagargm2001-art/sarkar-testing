@@ -1,0 +1,14 @@
+// Cloudflare Workers config. The site is static files only (no Worker script).
+// Cloudflare first runs the build (Worker → Settings → Build → Build command:
+// node build.mjs && node tools/check.mjs), then `npx wrangler deploy` uploads dist/.
+// _headers (CSP, HSTS, caching) and _redirects inside dist/ apply as they are.
+{
+  "name": "aaplesarkarsevamumbai", // must match the Worker's name in the Cloudflare dashboard
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash", // /about serves about.html
+    "not_found_handling": "404-page" // unknown URLs get dist/404.html with status 404
+  },
+  "workers_dev": true // keep the <name>.<account>.workers.dev test address on
+}

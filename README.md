@@ -84,16 +84,15 @@ The aim is a "look at this" moment that people show each other, and every servic
 - [ ] **Kalachowki branch** (Building No. 11, Abhyudaya Nagar, 400033). The address comes from the owner's banner. Confirm it, and give it its own Google Business Profile if it is a staffed office.
 - [ ] Real photos of the shop front and counter (optional). Add them as WebP files under 100 KB each, with `width`/`height` set.
 
-## 4. Deploy: aaplesarkarsevamumbai.com on Cloudflare Pages (free)
+## 4. Deploy: aaplesarkarsevamumbai.com on Cloudflare (free)
 
-Cloudflare Pages connects to this (private) repo and rebuilds the site on every push to `main`. It reads `_headers` (CSP, HSTS) and `_redirects` from `dist/` as they are.
+The site runs as a Cloudflare **Worker** with static assets (no Worker script), named `aaplesarkarsevamumbai`. It is connected to this private repo and rebuilds on every push to `main`. `wrangler.jsonc` tells Cloudflare to serve `dist/`, to give unknown URLs `404.html`, and to serve `/about` from `about.html`. `_headers` (CSP, HSTS) and `_redirects` in `dist/` apply as they are.
 
-1. **Cloudflare project.** Workers & Pages → Create → **Pages** → Connect to Git → GitHub. Let the Cloudflare app see only `sagargm2001-art/aaplesarkarsevamumbai`. Then set:
-   production branch `main`; framework preset **None**; build command `node build.mjs && node tools/check.mjs`; output directory `dist`; environment variable `NODE_VERSION` = `22`.
+1. **Build settings** (Worker → Settings → Build): build command `node build.mjs && node tools/check.mjs`; deploy command `npx wrangler deploy`; root directory `/`; build variable `NODE_VERSION` = `22`.
    If the checks fail, the deploy stops and the live site stays as it was.
-2. **Test on `<project>.pages.dev`:** every Call and WhatsApp link on a real phone, the request form and the checklist share.
+2. **Test on `aaplesarkarsevamumbai.<account>.workers.dev`** (Settings → Domains & Routes): every Call and WhatsApp link on a real phone, the request form and the checklist share.
 3. **Domain (GoDaddy → Cloudflare).** First delete the GoDaddy **forwarding** on the domain. Then in Cloudflare: Add a domain → `aaplesarkarsevamumbai.com` → Free plan. Cloudflare gives you two nameservers: enter them in GoDaddy (Domain → DNS → Nameservers → *I'll use my own nameservers*). Wait for Cloudflare's "active" email.
-4. **Custom domains** in the Pages project: add `aaplesarkarsevamumbai.com` and `www.aaplesarkarsevamumbai.com`. Then Rules → Redirect Rules → the "Redirect from WWW to root" template (301). SSL is automatic.
+4. **Custom domains** (Worker → Settings → Domains & Routes → Add → Custom domain): add `aaplesarkarsevamumbai.com` and `www.aaplesarkarsevamumbai.com`. Then Rules → Redirect Rules → the "Redirect from WWW to root" template (301). SSL is automatic.
 5. **Google.** In Search Console, add a Domain property for `aaplesarkarsevamumbai.com`; the TXT record verifies it in one click on Cloudflare. Submit `https://aaplesarkarsevamumbai.com/sitemap.xml`. Put the new address in the Google Business Profile.
 6. **Old domain** `tuljabhavanienterprises.in` (expires 13 Dec 2026; it holds the current Google ranking): renew it for a year and forward it to `https://aaplesarkarsevamumbai.com` with **301, keeping the path**. `_redirects` already maps the old `.php` pages. Then use Search Console's **Change of Address** from the old property to the new one. Copy its MX records first if any mailbox uses that domain.
 7. Run PageSpeed Insights on the live URL (mobile and desktop).

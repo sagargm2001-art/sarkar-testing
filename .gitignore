@@ -1,4 +1,4 @@
-# build output (GitHub Actions builds and publishes it to the gh-pages branch)
+# build output (Cloudflare builds it from source on every push; see wrangler.jsonc)
 dist/
 node_modules/
 *.log
