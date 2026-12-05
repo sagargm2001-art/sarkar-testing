@@ -41,6 +41,12 @@ const waGeneral = wa(`Hello ${site.name}, I need help with a service.`);
 const ext = 'target="_blank" rel="noopener"';
 const warnings = [];
 const branches = site.branches || [];
+// Service request backend (tools/request-backend: a Google Apps Script web app). When it is set, the forms send the
+// request straight to the owner's WhatsApp and the visitor stays on the site. Until then they open WhatsApp on the
+// visitor's phone. REQUEST_ENDPOINT overrides site.json for a test build.
+const endpoint = process.env.REQUEST_ENDPOINT || site.requestEndpoint || "";
+const endpointOrigins = !endpoint ? [] : [new URL(endpoint).origin, ...(new URL(endpoint).hostname === "script.google.com" ? ["https://script.googleusercontent.com"] : [])];
+!endpoint && warnings.push("Service request form: no backend set (site.json → requestEndpoint), so it opens WhatsApp on the visitor's phone. To have requests arrive on WhatsApp by themselves, follow tools/request-backend/SETUP.md.");
 
 /* banners + logo: copied with a content hash in the name so they can be cached for a year */
 const bannerFiles = {};
@@ -194,9 +200,9 @@ const CSP = [
   `style-src 'self' 'sha256-${sha(css)}'`,
   "img-src 'self' data:",
   "font-src 'self'",
-  "connect-src 'self'",
+  ["connect-src 'self'", ...endpointOrigins].join(" "),
   "frame-src https://www.google.com https://maps.google.com",
-  "form-action 'self' https://wa.me",
+  ["form-action 'self' https://wa.me", ...endpointOrigins].join(" "),
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'none'",
@@ -296,13 +302,26 @@ const steps = [
 ];
 const stepsHtml = `<ol class="steps">${steps.map(([h, p]) => `<li class="reveal"><h3>${h}</h3><p>${p}</p></li>`).join("")}</ol>`;
 
-// Enquiry / service request form (Contact page and every service page). There is no backend: src/app.js
-// checks the required fields (name, contact number, service) and opens WhatsApp, or the SMS app, with the
-// request already written, addressed to the centre's number. The visitor taps Send. The contact number is
-// typed in the message, so the centre can call back even when the visitor's WhatsApp is on another number.
+// Enquiry / service request form (Contact page and every service page). src/app.js checks the required fields
+// (name, contact number, service). With a backend (`endpoint`) it posts the request there: it is saved to the
+// owner's Google Sheet and sent to his WhatsApp, and the visitor stays on the page and needs no WhatsApp.
+// Without one, it opens WhatsApp (or the SMS app on phones) with the request written; the visitor taps Send.
+// The contact number is in the request either way, so the centre can call back on the right number.
 const req = '<span class="req" aria-hidden="true">*</span>';
+const formIntro = endpoint
+  ? "Send us your name, contact number and the service you need. Press Submit and your request comes straight to us. You do not need WhatsApp. We will call you back."
+  : "Send us your name, contact number and the service you need. It opens WhatsApp with your request already written. Just tap Send and we will call you back.";
+const formButtons = endpoint
+  ? `<button class="btn btn-primary" type="submit" data-submit>${ic("arrow")}<span data-submit-t>Submit request</span></button>`
+  : `<button class="btn btn-wa" type="submit">${ic("chat")}Send on WhatsApp</button><button class="btn btn-ghost btn-sms" type="button" data-sms data-js hidden>${ic("chat")}No WhatsApp? Send as SMS</button>`;
+const formNote = endpoint
+  ? `Your request is sent to our team only. Prefer to talk? Call <a href="${tel}">${esc(site.phoneDisplay)}</a>.`
+  : `Your details go straight to our WhatsApp. This website does not store them. Or call <a href="${tel}">${esc(site.phoneDisplay)}</a>.`;
+// Shown by app.js after a successful send, and when sending fails (with WhatsApp and Call as a way out).
+const formAfter = !endpoint ? "" : `
+<div class="sent" data-sent hidden tabindex="-1"><h3>${ic("check")}Request sent</h3><p data-sent-t></p><button class="btn btn-ghost btn-sm" type="button" data-again>Send another request</button></div>`;
 const enquiryForm = (preset = "") => `
-<form class="form" data-enquiry action="https://wa.me/${site.whatsapp}" method="get" target="_blank" novalidate>
+<form class="form" data-enquiry ${endpoint ? `data-endpoint action="${esc(endpoint)}" method="post"` : `action="https://wa.me/${site.whatsapp}" method="get" target="_blank"`} novalidate>
 <p class="note mb-0">Fields marked ${req.replace(' aria-hidden="true"', "")} are required.</p>
 <div class="two">
 <div class="field"><label for="f-name">Your name ${req}</label><input id="f-name" name="name" autocomplete="name" required aria-describedby="e-name"><span class="err" id="e-name" aria-live="polite"></span></div>
@@ -310,9 +329,11 @@ const enquiryForm = (preset = "") => `
 </div>
 <div class="field"><label for="f-service">Service needed ${req}</label><select id="f-service" name="service" required aria-describedby="e-service"><option value="">Choose a service</option>${services.map((s) => `<option${s.name === preset ? " selected" : ""}>${esc(s.name)}</option>`).join("")}<option>Something else</option></select><span class="err" id="e-service" aria-live="polite"></span></div>
 <div class="field"><label for="f-text">Message <span class="note">(optional)</span></label><textarea id="f-text" name="text" placeholder="For example: I need it for college admission."></textarea></div>
-<div class="btn-row"><button class="btn btn-wa" type="submit">${ic("chat")}Send on WhatsApp</button><button class="btn btn-ghost btn-sms" type="button" data-sms data-js hidden>${ic("chat")}No WhatsApp? Send as SMS</button></div>
-<p class="note" data-form-msg aria-live="polite">Your details go straight to our WhatsApp. This website does not store them. Or call <a href="${tel}">${esc(site.phoneDisplay)}</a>.</p>
-</form>`;
+${endpoint ? `<div class="hp" aria-hidden="true"><label for="f-web">Leave this empty</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>` : ""}
+<div class="btn-row">${formButtons}</div>
+<p class="note" data-form-msg aria-live="polite">${formNote}</p>
+${endpoint ? `<div class="btn-row" data-fallback hidden><a class="btn btn-wa btn-sm" data-fallback-wa href="${waGeneral}" ${ext}>${ic("chat")}Send on WhatsApp instead</a><a class="btn btn-ghost btn-sm" href="${tel}">${ic("phone")}Call ${esc(site.phoneDisplay)}</a></div>` : ""}
+</form>${formAfter}`;
 
 const faqs = [
   ["Are you a government office?", `No. ${site.name} is a private facilitation centre in Worli. We help you prepare documents and file applications on the official government portals. The certificate itself is issued by the government department.`],
@@ -320,7 +341,7 @@ const faqs = [
   ["How long does a certificate take?", "It depends on the certificate and on the government office. Some services, like a notary or a digital life certificate, are done the same day. Certificates such as caste or income usually take a few weeks. We tell you the expected time for your case."],
   ["Do I need to visit the centre?", "For most services, yes, at least once, because original documents need to be checked and some services need a fingerprint or photo. You can share the documents on WhatsApp first so we can check that nothing is missing."],
   ["Which languages do you speak?", "Marathi, Hindi and English."],
-  ["Is my information safe?", "We use your documents only for your application. This website does not collect or store personal data. See our privacy policy for details."],
+  ["Is my information safe?", `We use your documents only for your application. ${endpoint ? "Details you send through our request form go only to our team, to call you back." : "This website does not collect or store personal data."} See our privacy policy for details.`],
 ];
 const faqHtml = `<div class="faq">${faqs.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}</div>`;
 const faqSchema = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faqs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
@@ -529,7 +550,7 @@ ${board(s, "top")}
 <section class="request no-print" id="request" aria-labelledby="request-h">
 <h2 id="request-h">Fill Out Your Service Request Form</h2>
 <span class="mr" lang="mr">सेवा विनंती फॉर्म भरा</span>
-<p class="note">Send us your name, contact number and the service you need. It opens WhatsApp with your request already written. Just tap Send and we will call you back.</p>
+<p class="note">${formIntro}</p>
 ${enquiryForm(s.name)}
 </section>
 <h2>About this service</h2>
@@ -600,7 +621,7 @@ ${statusPill()}
 </div></section>
 <section class="sec pt-s"><div class="wrap">
 <div class="visit">
-<div class="panel"><h2 class="h-sm">Send an enquiry</h2><p class="note">Fill this in and it opens WhatsApp with your message ready to send.</p>${enquiryForm()}</div>
+<div class="panel"><h2 class="h-sm">Send an enquiry</h2><p class="note">${endpoint ? "Fill this in and press Submit. It comes straight to us, and you do not need WhatsApp." : "Fill this in and it opens WhatsApp with your message ready to send."}</p>${enquiryForm()}</div>
 <div>
 <div class="panel"><h2 class="h-sm">Reach us directly</h2>
 <div class="btn-row mb"><a class="btn btn-primary" href="${tel}">${ic("phone")}Call ${esc(site.phoneDisplay)}</a><a class="btn btn-wa" href="${waGeneral}" ${ext}>${ic("chat")}WhatsApp</a></div>
@@ -643,7 +664,7 @@ emit("/privacy-policy", "privacy-policy.html", {
 </div></section>
 <section class="sec pt-xs"><div class="wrap"><article class="prose maxw">
 <h2>This website</h2>
-<p>This website does not use cookies, advertising trackers or analytics that identify you. The enquiry and service request forms do not send anything to our server: they open WhatsApp (or, if you choose, your SMS app) on your phone with your message filled in, and you choose whether to send it. Document checklist ticks are saved only in your own browser.</p>
+<p>This website does not use cookies, advertising trackers or analytics that identify you. ${endpoint ? "When you submit the enquiry or service request form, your name, contact number, chosen service and message are sent to us: they are saved in our own Google Sheet (Google) and delivered to the owner's WhatsApp through a WhatsApp messaging service. We use them only to contact you about your request." : "The enquiry and service request forms do not send anything to our server: they open WhatsApp (or, if you choose, your SMS app) on your phone with your message filled in, and you choose whether to send it."} Document checklist ticks are saved only in your own browser.</p>
 <h2>Information you give us</h2>
 <p>When you contact us or apply for a service, we collect only what the application needs, such as your name, mobile number, address and the documents the government department requires. We use this information only to prepare, file and follow up your application, and to contact you about it.</p>
 <h2>Sharing</h2>

@@ -188,13 +188,17 @@
     reset && reset.addEventListener("click", () => { boxes.forEach((b) => { b.checked = false; }); update(); });
   }
 
-  /* ---------- enquiry form → WhatsApp ---------- */
-  // No backend: the request is written into a WhatsApp (or SMS) message to the centre's number and the
-  // visitor taps Send. Name, contact number and service are required. The contact number is in the message
-  // text, so the centre can call back even if the visitor's WhatsApp is on a different number.
+  /* ---------- enquiry / service request form ---------- */
+  // Name, contact number and service are required. With a backend (data-endpoint: tools/request-backend) the
+  // request is posted there and arrives on the owner's WhatsApp by itself; the visitor stays here and needs no
+  // WhatsApp. Without one, it is written into a WhatsApp (or SMS) message to the centre and the visitor taps Send.
+  // The contact number is in the request either way, so the centre can call back on the right number.
   $$("[data-enquiry]").forEach((form) => {
     const msg = $("[data-form-msg]", form);
     const field = (n) => form.elements.namedItem(n);
+    const endpoint = form.hasAttribute("data-endpoint") ? form.getAttribute("action") : "";
+    const note0 = msg ? Array.from(msg.childNodes, (n) => n.cloneNode(true)) : []; // the note has a Call link: keep it to restore
+    const restoreNote = () => msg && msg.replaceChildren(...note0.map((n) => n.cloneNode(true)));
     const setErr = (el, text) => {
       el.setAttribute("aria-invalid", text ? "true" : "false");
       const e = $("#" + el.getAttribute("aria-describedby").split(" ")[0]);
@@ -223,6 +227,7 @@
         `Contact number: ${digitsOf(field("phone").value)}`,
         note ? `Message: ${note}` : "",
       ].filter(Boolean).join("\n");
+      if (endpoint) { post(text); return; }
       if (via === "sms") {
         // "?&body=" is the form both Android and iPhone messages apps read.
         location.href = `sms:${site.tel}?&body=${encodeURIComponent(text)}`;
@@ -235,6 +240,47 @@
       if (w) w.opener = null; else location.href = url; // popup blocked: go in this tab
       if (msg) msg.textContent = "Opening WhatsApp… Tap Send there. If nothing happens, call us on " + site.phone + ".";
     };
+    // Backend mode: post, then show "Request sent" in place of the form. If it fails, offer WhatsApp and Call.
+    const btn = $("[data-submit]", form), btnT = $("[data-submit-t]", form);
+    const fallback = $("[data-fallback]", form), fallbackWa = $("[data-fallback-wa]", form);
+    const sent = form.nextElementSibling && form.nextElementSibling.matches("[data-sent]") ? form.nextElementSibling : null;
+    let busy = false;
+    const post = async (text) => {
+      if (busy) return;
+      busy = true;
+      btn.disabled = true; btn.setAttribute("aria-busy", "true"); btnT.textContent = "Sending…";
+      if (fallback) fallback.hidden = true;
+      if (msg) msg.textContent = "Sending your request…";
+      const name = field("name").value.trim(), phone = digitsOf(field("phone").value), service = field("service").value;
+      const body = new URLSearchParams({ name, phone, service, text: field("text").value.trim(), page: location.pathname, website: field("website") ? field("website").value : "", js: "1" });
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 25000);
+      let res = null;
+      try { res = await (await fetch(endpoint, { method: "POST", body, signal: ctl.signal })).json(); } catch (_) { res = null; }
+      clearTimeout(timer);
+      busy = false; btn.disabled = false; btn.removeAttribute("aria-busy"); btnT.textContent = "Submit request";
+      if (res && res.ok && sent) {
+        $("[data-sent-t]", sent).textContent = `Thank you, ${name}. We have received your request for ${service} and will call you on ${phone.slice(0, 5)} ${phone.slice(5)} soon.` + (res.ref ? ` Your reference is ${res.ref}.` : "");
+        form.hidden = true; sent.hidden = false; sent.focus();
+        return;
+      }
+      if (res && res.error === "invalid" && Array.isArray(res.fields)) {
+        problems().forEach(([el, t]) => { if (res.fields.includes(el.name)) setErr(el, t || "Please check this."); });
+        if (msg) msg.textContent = "Please check the fields marked in red.";
+        return;
+      }
+      if (msg) msg.textContent = res && res.error === "rate"
+        ? "You have already sent a few requests. We have them and will call you soon. If it is urgent, please call us."
+        : "Sorry, your request could not be sent just now. Please try again, or send it on WhatsApp or call us.";
+      if (fallbackWa) fallbackWa.href = `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(text)}`;
+      if (fallback) fallback.hidden = false;
+    };
+    const again = sent && $("[data-again]", sent);
+    if (again) again.addEventListener("click", () => {
+      field("text").value = "";
+      restoreNote();
+      sent.hidden = true; form.hidden = false; field("name").focus();
+    });
     form.addEventListener("submit", (e) => { e.preventDefault(); send("wa"); });
     const sms = $("[data-sms]", form);
     if (sms) { sms.hidden = false; sms.addEventListener("click", () => send("sms")); }

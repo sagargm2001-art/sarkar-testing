@@ -9,6 +9,7 @@
     "googleReviewUrl (from the Google Business Profile > Ask for reviews)",
     "branches (Kalachowki branch taken from the owner's banner: confirm address, hours and whether to list it)",
     "banners: three of the four old banners show the State Emblem of India / Maharashtra Govt seal; ask the designer for versions without them before launch",
+    "requestEndpoint: the web app URL of tools/request-backend (see its SETUP.md). While null, the service request form opens WhatsApp on the visitor's phone instead of sending the request by itself",
     "stats (figures from the old website): confirm they come from the centre's records, then update them and asOf every few months"
   ],
   "name": "Tuljabhavani Enterprises",
@@ -17,6 +18,7 @@
   "phoneDisplay": "98929 20688",
   "phoneE164": "+919892920688",
   "whatsapp": "919892920688",
+  "requestEndpoint": null,
   "email": null,
   "centreId": null,
   "since": 2015,

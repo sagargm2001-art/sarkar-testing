@@ -283,6 +283,13 @@ address{font-style:normal;line-height:1.6;margin-bottom:16px}
 .request .mr{display:block;color:var(--saffron-text);font-weight:600;margin:2px 0 10px}
 .req{color:#b42318;font-weight:800}
 @media (hover:hover) and (pointer:fine){.btn-sms{display:none}} /* SMS fallback is for phones only */
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden} /* honeypot field: people never see it, bots fill it */
+.form [aria-busy=true]{opacity:.75;cursor:progress}
+.sent{border:1px solid #b9dfc3;background:var(--green-soft);border-radius:12px;padding:18px 18px 20px}
+.sent:focus{outline:none}.sent:focus-visible{outline:3px solid rgb(18 48 107/.25)}
+.sent h3{display:flex;align-items:center;gap:10px;margin:0 0 6px;color:var(--green-text);font-size:1.15rem}
+.sent h3 .ico{width:22px;height:22px}
+.sent p{color:var(--text);margin:0 0 14px}
 .progress{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin:14px 0 6px}
 .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff9933,#138808);border-radius:inherit;transition:width .35s ease}
 .progress-label{font-size:.9rem;color:var(--muted);font-weight:650}
