@@ -1,14 +1,14 @@
 /* 3D service galaxy: the first thing on the home page. Without JS: a grid of service links on a night sky.
    With src/galaxy.js: .gx-on, and the cards orbit a dotted tricolour planet that keeps turning. */
-.gx{--vh:100vh;--cw:112px;--core:70px;--gx-h:clamp(400px,calc(var(--vh) - 300px - var(--tkr,0px)),600px);position:relative;isolation:isolate;overflow:hidden;color:#fff;padding:22px 0 18px;
+.gx{--vh:100vh;--cw:112px;--core:70px;--gx-h:clamp(400px,calc(var(--vh) - 300px),600px);position:relative;isolation:isolate;overflow:hidden;color:#fff;padding:22px 0 18px;
   background:radial-gradient(110% 80% at 50% 62%,#16306a 0%,#0c1c45 38%,#070f27 72%,#050a1c 100%)}
 @supports (height:100svh){.gx{--vh:100svh}}
 .gx::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--tri);z-index:2}
 .gx::after{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;
   background:radial-gradient(38% 30% at 12% 22%,rgb(242 111 33/.22),transparent 70%),radial-gradient(34% 30% at 90% 82%,rgb(19 136 8/.24),transparent 70%),radial-gradient(30% 26% at 82% 14%,rgb(120 90 255/.14),transparent 70%)}
 .gx-sky{position:absolute;left:-40px;top:-40px;width:calc(100% + 80px);height:calc(100% + 80px);z-index:-1;pointer-events:none;opacity:.9}
-@media (min-width:600px){.gx{--cw:148px;--core:88px;--gx-h:clamp(440px,calc(var(--vh) - 300px - var(--tkr,0px)),700px)}}
-@media (min-width:960px){.gx{--cw:166px;--core:104px;--gx-h:clamp(480px,calc(var(--vh) - 196px - var(--tkr,0px)),720px);padding:26px 0 22px}}
+@media (min-width:600px){.gx{--cw:148px;--core:88px;--gx-h:clamp(440px,calc(var(--vh) - 300px),700px)}}
+@media (min-width:960px){.gx{--cw:166px;--core:104px;--gx-h:clamp(480px,calc(var(--vh) - 196px),720px);padding:26px 0 22px}}
 
 .gx .wrap{max-width:1120px;padding-inline:16px} /* the globe keeps its own width while the rest of the site goes full width */
 @media (min-width:720px){.gx .wrap{padding-inline:24px}}

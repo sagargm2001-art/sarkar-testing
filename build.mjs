@@ -253,10 +253,11 @@ const langSwitch = (path) => `<nav class="lang" aria-label="${T("Language", "भ
 // loop); it stops on hover, can be dragged or swiped by hand, and has a Pause button that the device remembers.
 // Without JS it is a strip you can scroll sideways. The moving links are hidden from screen readers and the Tab key
 // (29 stops in the header of every page would be too many); "All services" in the bar and the menu reach the same pages.
-const ticker = () => {
+// On the home page it waits until the globe has scrolled away (data-tkr-after), then slides in over the page.
+const ticker = (home) => {
   const pause = '<svg class="ico" data-i="pause" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>';
   const play = '<svg class="ico" data-i="play" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5.5v13L18.5 12z"/></svg>';
-  return `<div class="tkr" data-tkr>
+  return `<div class="tkr" data-tkr${home ? ' data-tkr-after="#explore"' : ""}>
 <a class="tkr-tag" href="${P("/services")}"><i aria-hidden="true"></i>${T("All services", "सर्व सेवा")}</a>
 <div class="tkr-view" aria-hidden="true"><ul class="tkr-list">${services.map((s) => `<li><a href="${svcUrl(s)}" tabindex="-1" data-c="${s.category}" draggable="false">${ic(CAT_ICON[s.category])}<b>${esc(sName(s))}</b><small lang="${other()}">${esc(sAlt(s))}</small></a></li>`).join("")}</ul></div>
 <button class="tkr-play" type="button" data-tkr-play hidden aria-label="${T("Pause the moving services bar", "सरकणारी सेवा-पट्टी थांबवा")}">${pause}${play}</button>
@@ -274,7 +275,7 @@ const header = (path) => `
 <details class="menu"><summary class="iconbtn" aria-label="${T("Menu", "मेनू")}">${ic("menu")}</summary><div class="menu-pop">${NAV.map((n) => navLink(n, path)).join("")}<a href="${tel}">${ic("phone")}${callTxt}</a></div></details>
 </div>
 </div>
-${ticker()}
+${ticker(path === "/")}
 </header>`;
 
 const disclaimer = `<div class="notice">${ic("info")}<p>${T(

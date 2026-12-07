@@ -428,12 +428,13 @@
   // It stops while the mouse is over it and while the tab is hidden. It can be dragged or swiped by hand and carries
   // on a moment later; a tap still opens the service. Pause stops it and is remembered on this device, so it stays
   // paused on the next page (WCAG 2.2.2). With reduced motion it moves at half speed, like the globe and the board.
+  // On the home page (data-tkr-after) it stays away while the globe is on screen and comes in once it has scrolled off.
   const tkr = $("[data-tkr]");
   if (tkr) {
     const view = $(".tkr-view", tkr), list = $(".tkr-list", tkr), btn = $("[data-tkr-play]", tkr);
     const items = Array.from(list.children);
     const slow = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let paused = store.get("tje-tkr") === "1", hover = false, drag = null, dragged = false, until = 0, timer = 0;
+    let paused = store.get("tje-tkr") === "1", hover = false, drag = null, dragged = false, until = 0, timer = 0, away = false;
     let pos = 0, loop = 1, last = 0, raf = 0;
     items.forEach((li) => list.append(li.cloneNode(true))); // the whole bar is aria-hidden; its links are not tab stops
     tkr.classList.add("is-live");
@@ -441,7 +442,7 @@
     const measure = () => { loop = list.children[items.length].offsetLeft - items[0].offsetLeft || 1; };
     const place = () => { list.style.transform = `translate3d(${(-pos).toFixed(2)}px,0,0)`; };
     const wrapPos = () => { pos = ((pos % loop) + loop) % loop; };
-    const moving = () => !paused && !hover && !drag && !document.hidden && performance.now() >= until;
+    const moving = () => !paused && !away && !hover && !drag && !document.hidden && performance.now() >= until;
     const frame = (t) => {
       raf = 0;
       if (!moving()) { last = 0; return; }
@@ -498,7 +499,19 @@
     view.addEventListener("dragstart", (e) => e.preventDefault());
     document.addEventListener("visibilitychange", sync);
     window.addEventListener("resize", () => { measure(); wrapPos(); place(); });
-    measure(); place(); sync();
+    measure(); place();
+    const after = tkr.dataset.tkrAfter ? $(tkr.dataset.tkrAfter) : null;
+    if (after && "IntersectionObserver" in window) {
+      // "Gone" means no part of the globe is left below the header row (the bar unfolds from its bottom edge)
+      const row = $(".hdr .wrap");
+      away = true;
+      new IntersectionObserver((entries) => {
+        away = entries[entries.length - 1].isIntersecting;
+        tkr.classList.toggle("tkr-show", !away);
+        sync();
+      }, { rootMargin: `-${row ? row.offsetHeight : 66}px 0px 0px 0px` }).observe(after);
+    } else if (tkr.dataset.tkrAfter) tkr.classList.add("tkr-show");
+    sync();
   }
 
   /* ---------- map facade (no Google requests until asked) ---------- */
