@@ -461,9 +461,9 @@ address{font-style:normal;line-height:1.6;margin-bottom:16px}
 .stat{--c:0;position:relative;overflow:hidden}
 .stat:nth-child(2){--c:1}.stat:nth-child(3){--c:2}.stat:nth-child(4){--c:3}
 .stat-ico{position:relative;border-radius:50%}
-.stat-ring{position:absolute;inset:-7px;width:calc(100% + 14px);height:calc(100% + 14px);transform:rotate(-90deg);fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;pointer-events:none}
+.stat-ring{position:absolute;inset:-7px;width:calc(100% + 14px);height:calc(100% + 14px);max-width:none;transform:rotate(-90deg);fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;pointer-events:none}
 .stat-ring circle{stroke-dasharray:176;stroke-dashoffset:0}
-.odo{display:inline-flex;align-items:flex-start;line-height:1.1em}
+.odo{display:inline-flex;align-items:flex-start;line-height:1.1em;-webkit-user-select:none;user-select:none} /* copying gives the real figure (the .sr copy), not its commas twice */
 .odo-d,.odo-s{display:inline-block;height:1.1em;line-height:1.1em}
 .odo-d{overflow:hidden}
 .odo-d::before{content:"0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9\A 0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";display:block;white-space:pre;text-align:center}
