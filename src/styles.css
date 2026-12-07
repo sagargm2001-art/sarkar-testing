@@ -485,7 +485,7 @@ address{font-style:normal;line-height:1.6;margin-bottom:16px}
 
 /* floating Call + WhatsApp, bottom LEFT on every page (like the old site, but smaller and quieter). Left, so the
    thumb that scrolls down the right side of a phone does not tap them by mistake. */
-.fab{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;display:grid;gap:12px;justify-items:start;transition:translate .25s ease}
+.fab{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;display:grid;gap:20px;justify-items:start;transition:translate .25s ease}
 .fab-btn{display:flex;align-items:center;gap:10px;text-decoration:none;-webkit-tap-highlight-color:transparent}
 /* only the round button (and the label while it shows) takes clicks: the hidden label's box must not cover the page */
 .fab,.fab-btn{pointer-events:none}.fab-ico,.fab-lbl{pointer-events:auto}
@@ -493,8 +493,8 @@ address{font-style:normal;line-height:1.6;margin-bottom:16px}
 .fab-ico .ico{width:24px;height:24px}
 .fab-wa .fab-ico{background:#1da851}
 .fab-wa .fab-ico .ico{width:28px;height:28px}
-.fab-call .fab-ico{background:var(--navy);width:46px;height:46px;margin-left:3px}
-.fab-call .fab-ico .ico{width:21px;height:21px}
+.fab-call .fab-ico{background:#c2410c;width:46px;height:46px;margin-left:3px} /* saffron, so Call and WhatsApp (green) never look alike */
+.fab-call .fab-ico .ico{width:24px;height:24px}
 .fab-lbl{visibility:hidden;opacity:0;translate:-6px 0;background:#fff;color:var(--navy);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:.86rem;font-weight:750;white-space:nowrap;box-shadow:0 6px 16px -8px rgb(15 31 61/.45);transition:opacity .15s ease,translate .15s ease,visibility .15s}
 .fab-btn:focus-visible{outline:none}
 .fab-btn:focus-visible .fab-ico{box-shadow:0 0 0 2px #fff,0 0 0 5px var(--saffron)}

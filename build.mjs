@@ -139,6 +139,8 @@ const ICONS = {
   print: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/>',
+  // solid mobile phone with ringing waves, on the floating Call button
+  mobile: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M5.7 2.5h5.6a2.2 2.2 0 0 1 2.2 2.2v14.6a2.2 2.2 0 0 1-2.2 2.2H5.7a2.2 2.2 0 0 1-2.2-2.2V4.7a2.2 2.2 0 0 1 2.2-2.2zM5.4 5.4v11.2h6.2V5.4zm3.1 12.75a.95.95 0 1 0 0 1.9.95.95 0 1 0 0-1.9z"/><path d="M15.8 9.2a4 4 0 0 1 0 5.6M18.4 6.6a7.6 7.6 0 0 1 0 10.8"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   lang: '<path d="M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c-1 4-4 7-6 8M13 21l4-10 4 10M14.5 17.5h5"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/>',
@@ -286,7 +288,7 @@ const disclaimer = `<div class="notice">${ic("info")}<p>${T(
 // Floating Call + WhatsApp buttons (the old site had these too). `waHref` lets a service page prefill its own message.
 const waLbl = T("Chat on WhatsApp", "WhatsApp वर बोला");
 const fab = (waHref) => `<nav class="fab" aria-label="${T("Quick contact", "त्वरित संपर्क")}">
-<a class="fab-btn fab-call" href="${tel}" aria-label="${callTxt}"><span class="fab-ico">${ic("phone")}</span><span class="fab-lbl" aria-hidden="true">${callTxt}</span></a>
+<a class="fab-btn fab-call" href="${tel}" aria-label="${callTxt}"><span class="fab-ico">${ic("mobile")}</span><span class="fab-lbl" aria-hidden="true">${callTxt}</span></a>
 <a class="fab-btn fab-wa" href="${waHref}" ${ext} aria-label="${waLbl}"><span class="fab-ico">${ic("whatsapp")}</span><span class="fab-lbl" aria-hidden="true">${waLbl}</span></a>
 </nav>`;
 
