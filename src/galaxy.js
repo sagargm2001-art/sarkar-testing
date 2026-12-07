@@ -13,6 +13,7 @@
   const cat = items.map((li) => li.dataset.c);
   const json = (id) => { try { return JSON.parse(document.getElementById(id).textContent); } catch { return {}; } };
   const data = json("galaxy-data"), site = json("site-data");
+  const say = (en, mr) => (document.documentElement.lang.startsWith("mr") ? mr : en); // the Marathi home is /mr
   const reduceQ = matchMedia("(prefers-reduced-motion: reduce)");
   let reduce = reduceQ.matches;
   const panel = $(".gx-panel");
@@ -386,8 +387,8 @@
     stage.classList.toggle("gx-paused", p);
     if (playBtn) {
       playBtn.toggleAttribute("data-paused", p);
-      $("[data-play-t]", playBtn).textContent = p ? "Play" : "Pause";
-      playBtn.setAttribute("aria-label", p ? "Play the spinning globe" : "Pause the spinning globe");
+      $("[data-play-t]", playBtn).textContent = p ? say("Play", "सुरू करा") : say("Pause", "थांबवा");
+      playBtn.setAttribute("aria-label", p ? say("Play the spinning globe", "गोल पुन्हा फिरवा") : say("Pause the spinning globe", "फिरणारा गोल थांबवा"));
     }
     kick();
   };
@@ -404,9 +405,9 @@
     P("sum").textContent = it.s || "";
     P("docs").replaceChildren(...(it.d || []).map((t) => { const li = document.createElement("li"); li.textContent = t; return li; }));
     const more = (it.x || 0) - (it.d || []).length;
-    P("more").textContent = more > 0 ? `+ ${more} more on the full checklist` : "";
+    P("more").textContent = more > 0 ? say(`+ ${more} more on the full checklist`, `+ आणखी ${more}, संपूर्ण यादीत`) : "";
     P("more").hidden = more <= 0;
-    P("wa").href = `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(`Hello ${site.name}, I need help with ${name}. Please tell me the documents and fee.`)}`;
+    P("wa").href = `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(say(`Hello ${site.name}, I need help with ${name}. Please tell me the documents and fee.`, `नमस्कार ${site.name}, मला या सेवेसाठी मदत हवी आहे: ${name}. कृपया लागणारी कागदपत्रे आणि शुल्क सांगा.`))}`;
     P("link").href = a.href;
     openI = i;
     hover = -1;
@@ -514,7 +515,7 @@
   stage.tabIndex = 0;
   stage.setAttribute("role", "group");
   stage.setAttribute("aria-roledescription", "3D globe");
-  stage.setAttribute("aria-label", `Globe of ${N} services. Arrow keys spin it. Tab moves through the services; Enter opens one.`);
+  stage.setAttribute("aria-label", say(`Globe of ${N} services. Arrow keys spin it. Tab moves through the services; Enter opens one.`, `${N} सेवांचा गोल. बाण कळांनी तो फिरतो. Tab ने एकेका सेवेवर जा; Enter ने ती उघडा.`));
   stage.addEventListener("keydown", (e) => {
     if (e.target !== stage || openI >= 0) return;
     const d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
@@ -528,8 +529,8 @@
 
   /* ---------- start ---------- */
   stage.classList.add("gx-on");
-  if (matchMedia("(pointer: coarse)").matches) { const h = $("[data-hint]"); if (h) h.textContent = "Swipe to spin · tap a service"; }
-  if (!reduce) core.title = "Tap to burst the services out again";
+  if (matchMedia("(pointer: coarse)").matches) { const h = $("[data-hint]"); if (h) h.textContent = say("Swipe to spin · tap a service", "फिरवण्यासाठी स्वाइप करा · सेवेवर टॅप करा"); }
+  if (!reduce) core.title = say("Tap to burst the services out again", "सेवा पुन्हा पसरवण्यासाठी टॅप करा");
   setPaused(false);
   measure();
   drawSky();

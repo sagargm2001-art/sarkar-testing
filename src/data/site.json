@@ -10,10 +10,13 @@
     "branches (Kalachowki branch taken from the owner's banner: confirm address, hours and whether to list it)",
     "banners: three of the four old banners show the State Emblem of India / Maharashtra Govt seal; ask the designer for versions without them before launch",
     "requestEndpoint: the web app URL of tools/request-backend (see its SETUP.md). While null, the service request form opens WhatsApp on the visitor's phone instead of sending the request by itself",
-    "stats (figures from the old website): confirm they come from the centre's records, then update them and asOf every few months"
+    "stats (figures from the old website): confirm they come from the centre's records, then update them and asOf every few months",
+    "Marathi text (src/data/services.mr.json, the Marathi strings in build.mjs, addressMr): have a native speaker or the owner read the /mr pages once"
   ],
   "name": "Tuljabhavani Enterprises",
+  "nameMr": "तुळजाभवानी एंटरप्रायझेस",
   "descriptor": "Aaple Sarkar Seva Kendra, Worli",
+  "descriptorMr": "आपले सरकार सेवा केंद्र, वरळी",
   "url": "https://aaplesarkarsevamumbai.com",
   "phoneDisplay": "98929 20688",
   "phoneE164": "+919892920688",
@@ -23,13 +26,13 @@
   "centreId": null,
   "since": 2015,
   "stats": {
-    "_note": "Shown on the home and About pages, counting up on scroll. 'years' is worked out from 'since' (calendar years served, 2015–2026 = 12), so it updates itself each January.",
+    "_note": "Shown on the home and About pages; the numbers roll up like an odometer when they scroll into view. Each value gets a + after it. A value of 'years' (instead of a number) is worked out from 'since' and shown without the +. Figures updated 2026-12-07.",
     "asOf": "December 2026",
     "items": [
-      { "value": 5320, "label": "Certificates issued", "labelMr": "प्रमाणपत्रे दिली", "icon": "doc" },
-      { "value": 4210, "label": "Happy citizens", "labelMr": "समाधानी नागरिक", "icon": "users" },
-      { "value": "years", "label": "Years of service", "labelMr": "वर्षांची सेवा", "icon": "award" },
-      { "value": 8500, "label": "Government services processed", "labelMr": "सरकारी सेवा पूर्ण", "icon": "check" }
+      { "value": 21530, "label": "Certificates issued", "labelMr": "प्रमाणपत्रे दिली", "icon": "doc" },
+      { "value": 16210, "label": "Happy customers", "labelMr": "समाधानी ग्राहक", "icon": "users" },
+      { "value": 13, "label": "Years of experience", "labelMr": "वर्षांचा अनुभव", "icon": "award" },
+      { "value": 14639, "label": "Government services processed", "labelMr": "सरकारी सेवा पूर्ण", "icon": "check" }
     ]
   },
   "address": {
@@ -40,6 +43,13 @@
     "region": "Maharashtra",
     "postalCode": "400018",
     "country": "IN"
+  },
+  "addressMr": {
+    "line1": "दुकान क्र. 7, तळमजला, ए विंग, परळ शिवनेरी को-ऑप. हौसिंग सोसायटी",
+    "line2": "कस्तुरबा गांधी नगर, दैनिक शिवनेर मार्ग",
+    "locality": "वरळी",
+    "city": "मुंबई",
+    "landmark": "कस्तुरबा गांधी नगरजवळ"
   },
   "geo": null,
   "mapsQuery": "Tuljabhavani Enterprises, Parel Shivneri CHS, Worli, Mumbai 400018",
@@ -118,7 +128,11 @@
       "line1": "Building No. 11, Abhyudaya Nagar",
       "locality": "Kalachowki",
       "city": "Mumbai",
-      "postalCode": "400033"
+      "postalCode": "400033",
+      "nameMr": "शाखा कार्यालय, काळाचौकी",
+      "line1Mr": "इमारत क्र. 11, अभ्युदय नगर",
+      "localityMr": "काळाचौकी",
+      "cityMr": "मुंबई"
     }
   ],
   "banners": {
@@ -135,7 +149,9 @@
     "about": {
       "name": "banner-marathi",
       "alt": "आपले सरकार सेवा केंद्र – Tuljabhavani Enterprises: domicile, income, caste, non-creamy layer, EWS and heirship certificates, gazette name change, Shop Act / Gumasta licence and passport assistance. Call or WhatsApp 98929 20688. Shop No. 7, Parel Shivneri CHS, Kasturba Gandhi Nagar, Worli, Mumbai 400018.",
-      "caption": "Our centre in Worli"
+      "altMr": "आपले सरकार सेवा केंद्र – तुळजाभवानी एंटरप्रायझेस: अधिवास, उत्पन्न, जात, नॉन-क्रिमीलेयर, EWS आणि वारस प्रमाणपत्रे, गॅझेट नाव बदल, शॉप ॲक्ट / गुमास्ता परवाना आणि पासपोर्टसाठी मदत. कॉल किंवा WhatsApp: 98929 20688. दुकान क्र. 7, परळ शिवनेरी सोसायटी, कस्तुरबा गांधी नगर, वरळी, मुंबई 400018.",
+      "caption": "Our centre in Worli",
+      "captionMr": "वरळीतील आमचे केंद्र"
     }
   }
 }

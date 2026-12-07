@@ -11,6 +11,8 @@ const OUT = join(ROOT, "dist");
 const site = JSON.parse(readFileSync(join(SRC, "data/site.json"), "utf8"));
 const services = JSON.parse(readFileSync(join(SRC, "data/services.json"), "utf8"));
 const bannerMeta = existsSync(join(SRC, "data/banners.json")) ? JSON.parse(readFileSync(join(SRC, "data/banners.json"), "utf8")) : {};
+// Marathi text of each service (summary, intro, documents, sections), keyed by slug. Arrays line up with services.json.
+const servicesMr = existsSync(join(SRC, "data/services.mr.json")) ? JSON.parse(readFileSync(join(SRC, "data/services.mr.json"), "utf8")) : {};
 const BUILD_DATE = new Date().toISOString().slice(0, 10);
 const YEAR = new Date().getFullYear();
 
@@ -26,10 +28,27 @@ const write = (rel, content) => { const f = join(OUT, rel); mkdirSync(dirname(f)
 const PAGES_URL = (process.env.PAGES_URL || "").replace(/\/$/, "");
 const BASE = PAGES_URL ? new URL(PAGES_URL).pathname.replace(/\/$/, "") : "";
 const rebase = (html) => !PAGES_URL ? html : html
-  .replace(/(\shref=")\/services(?=["?#])/g, "$1/services/") // on GitHub Pages /services is also a folder
+  .replace(/(\shref=")\/(mr\/services|services|mr)(?=["?#])/g, "$1/$2/") // on GitHub Pages these are also folders
   .replace(/(\s(?:href|src|action)=")\/(?!\/)/g, `$1${BASE}/`)
   .replace(/(\s(?:srcset|imagesrcset)=")([^"]*)"/g, (m, a, v) => a + v.replace(/(^|,\s*)\/(?!\/)/g, `$1${BASE}/`) + '"');
-const svcUrl = (s) => `/services/${s.slug}`;
+
+/* ---------------- languages ---------------- */
+// Every page is built twice: English at /… and Marathi at /mr/… (buildLang below). Templates keep both texts side by
+// side, T("English", "मराठी"), and localised links go through P(). Paths given to emit()/page() are the English ones.
+const LANGS = { en: { html: "en-IN", og: "en_IN", name: "English" }, mr: { html: "mr-IN", og: "mr_IN", name: "मराठी" } };
+let LANG = "en";
+const isMr = () => LANG === "mr";
+const T = (en, mr) => (LANG === "mr" ? mr : en);
+// The same page in a language: "/" → "/mr", "/about" → "/mr/about", "/#how" → "/mr#how", "/services?q=x" → "/mr/services?q=x"
+const inLang = (p, lang) => (lang === "en" ? p : p === "/" ? "/mr" : /^\/[#?]/.test(p) ? "/mr" + p.slice(1) : "/mr" + p);
+const P = (p) => inLang(p, LANG);
+const other = () => (isMr() ? "en" : "mr"); // the language of the small second line (e.g. a service's name in the other language)
+// Per-service text in the current language (falls back to English where the Marathi is missing)
+const sName = (s) => T(s.name, s.nameMr || s.name);
+const sAlt = (s) => T(s.nameMr || "", s.name);
+const sText = (s, key) => (isMr() && servicesMr[s.slug]?.[key] != null ? servicesMr[s.slug][key] : s[key]);
+const svcPath = (s) => `/services/${s.slug}`;
+const svcUrl = (s) => P(svcPath(s));
 const wa = (text) => `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(text)}`;
 const tel = `tel:${site.phoneE164}`;
 const directions = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(site.mapsQuery)}`;
@@ -37,7 +56,6 @@ const mapEmbed = `https://www.google.com/maps?q=${encodeURIComponent(site.mapsQu
 const reviewUrl = site.googleReviewUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site.mapsQuery)}`;
 const addrLine = `${site.address.line1}, ${site.address.line2}, ${site.address.locality}, ${site.address.city} ${site.address.postalCode}`;
 const years = YEAR - site.since + 1; // calendar years served, counting this one (2015–2026 = 12); same number everywhere
-const waGeneral = wa(`Hello ${site.name}, I need help with a service.`);
 const ext = 'target="_blank" rel="noopener"';
 const warnings = [];
 const branches = site.branches || [];
@@ -60,8 +78,8 @@ const hashedImg = (dir, key) => {
 const bannerSrc = (name, w) => hashedImg("banners", `${name}-${w}`);
 // Aaple Sarkar / Maha e-Seva Kendra logo, as on the old site (tools/make-logo.mjs). `w` = CSS width in px.
 const logoMeta = existsSync(join(SRC, "data/logo.json")) ? JSON.parse(readFileSync(join(SRC, "data/logo.json"), "utf8")) : null;
-const LOGO_ALT = "Aaple Sarkar and Maha e-Seva Kendra logo";
-const logoImg = ({ w, sizes = `${w}px`, cls = "logo", alt = LOGO_ALT }) => {
+const LOGO_ALT = () => T("Aaple Sarkar and Maha e-Seva Kendra logo", "आपले सरकार आणि महा ई-सेवा केंद्राचा लोगो");
+const logoImg = ({ w, sizes = `${w}px`, cls = "logo", alt = LOGO_ALT() }) => {
   if (!logoMeta) { warnings.push("Logo missing: run node tools/make-logo.mjs"); return ""; }
   const h = Math.round((w * logoMeta.height) / logoMeta.width);
   const set = logoMeta.widths.filter((x) => x <= w * 3).map((x) => `${hashedImg("logo", `logo-${x}`)} ${x}w`).join(", ");
@@ -74,16 +92,24 @@ const bannerImg = (b, { eager = false, sizes = BANNER_SIZES } = {}) => {
   const m = bannerMeta[b.name];
   if (!m) { warnings.push(`Banner ${b.name} not found: run node tools/make-banners.mjs`); return ""; }
   const def = m.widths.find((w) => w >= 800) || m.widths[m.widths.length - 1];
-  return `<img src="${bannerSrc(b.name, def)}" srcset="${srcset(b.name)}" sizes="${sizes}" width="${m.width}" height="${m.height}" alt="${esc(b.alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+  return `<img src="${bannerSrc(b.name, def)}" srcset="${srcset(b.name)}" sizes="${sizes}" width="${m.width}" height="${m.height}" alt="${esc(T(b.alt, b.altMr || b.alt))}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
 };
 
-const nice = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}${m ? ":" + String(m).padStart(2, "0") : ""} ${h < 12 ? "am" : "pm"}`; };
-const hoursSummary = (() => {
+// "10 am" / "सकाळी 10" (Marathi says the part of the day first). Keep in step with nice() in src/app.js.
+const nice = (t) => {
+  const [h, m] = t.split(":").map(Number), n = `${((h + 11) % 12) + 1}${m ? ":" + String(m).padStart(2, "0") : ""}`;
+  return T(`${n} ${h < 12 ? "am" : "pm"}`, `${h < 12 ? "सकाळी" : h < 16 ? "दुपारी" : h < 20 ? "सायंकाळी" : "रात्री"} ${n}`);
+};
+const DAY_MR = { Monday: "सोमवार", Tuesday: "मंगळवार", Wednesday: "बुधवार", Thursday: "गुरुवार", Friday: "शुक्रवार", Saturday: "शनिवार", Sunday: "रविवार" };
+const dayName = (d) => T(d, DAY_MR[d] || d);
+const MONTH_MR = { January: "जानेवारी", February: "फेब्रुवारी", March: "मार्च", April: "एप्रिल", May: "मे", June: "जून", July: "जुलै", August: "ऑगस्ट", September: "सप्टेंबर", October: "ऑक्टोबर", November: "नोव्हेंबर", December: "डिसेंबर" };
+const monthsMr = (s) => String(s).replace(/[A-Z][a-z]+/g, (w) => MONTH_MR[w] || w); // "December 2026" → "डिसेंबर 2026"
+const hoursSummaryText = () => {
   const open = site.hours.week.filter((d) => d.open);
   const same = open.every((d) => d.open === open[0].open && d.close === open[0].close);
-  if (same && open.length === 6 && !site.hours.week[6].open) return `Mon–Sat, ${nice(open[0].open)} – ${nice(open[0].close)}`;
-  return "See opening hours";
-})();
+  if (same && open.length === 6 && !site.hours.week[6].open) return `${T("Mon–Sat", "सोम–शनि")}, ${nice(open[0].open)} – ${nice(open[0].close)}`;
+  return T("See opening hours", "कामकाजाच्या वेळा पाहा");
+};
 if (!site.hours.confirmed) warnings.push("Opening hours are sample values (site.json → hours.confirmed = false).");
 if (!site.email) warnings.push("No email set (site.json → email). Pages show phone/WhatsApp only.");
 if (!site.geo) warnings.push("No map coordinates (site.json → geo). LocalBusiness schema has no geo.");
@@ -91,7 +117,7 @@ if (!site.googleReviewUrl) warnings.push("No Google review link (site.json → g
 branches.length && warnings.push("Branch office (Kalachowki) comes from the owner's banner: confirm before launch.");
 logoMeta && !site.centreId && warnings.push("Header/footer show the Aaple Sarkar + Maha e-Seva Kendra logo: confirm the centre is authorised and add its Centre ID (site.json → centreId).");
 site.banners?.about && warnings.push("The About banner shows the State Emblem of India / Maharashtra Govt seal: get emblem-free versions before launch.");
-site.stats?.items?.length && warnings.push(`Trust numbers (${site.stats.items.filter((i) => i.value !== "years").map((i) => i.value).join(", ")}) come from the old site: confirm with the owner and keep site.json → stats.asOf current.`);
+site.stats?.items?.length && warnings.push(`Trust numbers (${site.stats.items.filter((i) => i.value !== "years").map((i) => i.value).join(", ")}): keep them in line with the centre's records and site.json → stats.asOf current.`);
 services.filter((s) => s.documentsNeedReview).forEach((s) => warnings.push(`Document list needs owner review: ${s.name}`));
 services.filter((s) => s.fee == null).length && warnings.push(`${services.filter((s) => s.fee == null).length} services have no fee set (shown as "Ask us").`);
 
@@ -112,6 +138,7 @@ const ICONS = {
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
   print: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   lang: '<path d="M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c-1 4-4 7-6 8M13 21l4-10 4 10M14.5 17.5h5"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/>',
@@ -131,7 +158,6 @@ const minCss = (c) => c.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").re
 const css = minCss(readFileSync(join(SRC, "styles.css"), "utf8"));
 const js = readFileSync(join(SRC, "app.js"), "utf8");
 const jsName = `assets/app.${sha(js, "hex").slice(0, 10)}.js`;
-const siteData = JSON.stringify({ name: site.name, phone: site.phoneDisplay, tel: site.phoneE164, whatsapp: site.whatsapp, hours: site.hours.week });
 
 /* ---------------- structured data ---------------- */
 const BIZ_ID = site.url + "/#business";
@@ -140,7 +166,7 @@ const business = {
   "@type": "ProfessionalService",
   "@id": BIZ_ID,
   name: site.name,
-  alternateName: site.descriptor,
+  alternateName: [site.descriptor, site.nameMr, site.descriptorMr].filter(Boolean),
   url: site.url + "/",
   telephone: site.phoneE164,
   ...(site.email ? { email: site.email } : {}),
@@ -158,42 +184,7 @@ const business = {
 const crumbs = (items) => ({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items.map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: abs(path) })) });
 const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, "\\u003c")}</script>`;
 
-/* ---------------- shared fragments ---------------- */
-const NAV = [["/services", "Services"], ["/#how", "How it works"], ["/about", "About"], ["/contact", "Contact"]];
-const header = (path) => `
-<a class="skip" href="#main">Skip to content</a>
-<div class="topbar"><div class="wrap"><div class="topbar-l"><a href="${tel}">${ic("phone")}${esc(site.phoneDisplay)}</a><a href="${waGeneral}" ${ext}>${ic("chat")}WhatsApp</a></div><div class="topbar-r">${esc(hoursSummary)} · Worli${branches.length ? " & " + branches.map((b) => esc(b.locality)).join(", ") : ""}</div></div></div>
-<header class="hdr"><div class="wrap">
-<a class="brand" href="/" aria-label="${esc(site.name)}, home">${logoImg({ w: 86, sizes: "(min-width: 1080px) 86px, (min-width: 720px) 77px, 62px", alt: "" })}<span class="brand-txt"><b>${esc(site.name)}</b><small>${esc(site.descriptor)}</small></span></a>
-<nav class="nav" aria-label="Main">${NAV.map(([h, t]) => `<a href="${h}"${h === path ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
-<div class="tools">
-<button class="iconbtn" id="textsize" type="button" aria-pressed="false" title="Larger text"><span aria-hidden="true">A+</span><span class="sr">Larger text</span></button>
-<a class="btn btn-primary btn-sm hdr-call" href="${tel}">${ic("phone")}${esc(site.phoneDisplay)}</a>
-<details class="menu"><summary class="iconbtn" aria-label="Menu">${ic("menu")}</summary><div class="menu-pop">${NAV.map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}<a href="${tel}">Call ${esc(site.phoneDisplay)}</a></div></details>
-</div>
-</div></header>`;
-
-const disclaimer = `<div class="notice">${ic("info")}<p><strong>${esc(site.name)} is a private facilitation centre, not a government office.</strong> We help you prepare and file applications. Government fees are charged as per the official rate, plus our service charge${site.centreId ? `. Centre ID: ${esc(site.centreId)}` : ""}.</p></div>`;
-
-// Floating Call + WhatsApp buttons (the old site had these too). `waHref` lets a service page prefill its own message.
-const fab = (waHref) => `<nav class="fab" aria-label="Quick contact">
-<a class="fab-btn fab-call" href="${tel}" aria-label="Call ${esc(site.phoneDisplay)}"><span class="fab-ico">${ic("phone")}</span><span class="fab-lbl" aria-hidden="true">Call ${esc(site.phoneDisplay)}</span></a>
-<a class="fab-btn fab-wa" href="${waHref}" ${ext} aria-label="Chat on WhatsApp"><span class="fab-ico">${ic("whatsapp")}</span><span class="fab-lbl" aria-hidden="true">Chat on WhatsApp</span></a>
-</nav>`;
-
-const footer = (waHref = waGeneral) => `
-<footer class="ftr"><div class="wrap">
-<div class="ftr-grid">
-<div><div class="ftr-logo">${logoImg({ w: 124 })}</div><h2>${esc(site.name)}</h2><address>${esc(site.address.line1)},<br>${esc(site.address.line2)},<br>${esc(site.address.locality)}, ${esc(site.address.city)} ${esc(site.address.postalCode)}</address>
-<ul><li><a href="${tel}">Call ${esc(site.phoneDisplay)}</a></li><li><a href="${waGeneral}" ${ext}>WhatsApp ${esc(site.phoneDisplay)}</a></li>${site.email ? `<li><a href="mailto:${esc(site.email)}">${esc(site.email)}</a></li>` : ""}<li>${esc(hoursSummary)}</li></ul>${branches.map((b) => `<p class="mt-s"><strong>${esc(b.name)}</strong><br>${esc(b.line1)}, ${esc(b.locality)}, ${esc(b.city)} ${esc(b.postalCode)}</p>`).join("")}</div>
-<div><h2>Certificates</h2><ul>${services.filter((s) => s.category === "cert").slice(0, 6).map((s) => `<li><a href="${svcUrl(s)}">${esc(s.name)}</a></li>`).join("")}</ul></div>
-<div><h2>Licences &amp; legal</h2><ul>${services.filter((s) => ["biz", "legal"].includes(s.category) && s.popular).concat(services.filter((s) => s.slug === "udyam-registration-msme")).slice(0, 6).map((s) => `<li><a href="${svcUrl(s)}">${esc(s.name)}</a></li>`).join("")}<li><a href="/services">All ${services.length} services</a></li></ul></div>
-<div><h2>About</h2><ul><li><a href="/about">About us</a></li><li><a href="/contact">Contact &amp; directions</a></li><li><a href="/feedback">Feedback &amp; reviews</a></li><li><a href="/privacy-policy">Privacy policy</a></li></ul></div>
-</div>
-<p class="note">© ${YEAR} ${esc(site.name)}. ${site.centreId ? `Aaple Sarkar Seva Kendra, Centre ID ${esc(site.centreId)}. A privately run centre in Worli, Mumbai, not a government office.` : "A private facilitation centre in Worli, Mumbai. Not a government office."} Government fees as per official rates; service charges apply.</p>
-</div></footer>
-${fab(waHref)}`;
-
+/* ---------------- page shell ---------------- */
 const CSP = [
   "default-src 'self'",
   "script-src 'self'",
@@ -210,29 +201,135 @@ const CSP = [
   "upgrade-insecure-requests",
 ].join("; ");
 
+/* ---------------- output ---------------- */
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+const pages = []; // English paths of the sitemap pages; each one also exists in Marathi under /mr
+const inr = new Intl.NumberFormat("en-IN"); // Western digits in both languages, as on most Marathi sites
+
+// Feature assets (src/<name>.js|css): hashed files under assets/, linked only from the pages that use them.
+const featureFiles = {};
+const feature = (name, ext) => featureFiles[`${name}.${ext}`] ||= (() => {
+  const raw = readFileSync(join(SRC, `${name}.${ext}`), "utf8");
+  const body = ext === "css" ? minCss(raw) : raw;
+  const rel = `assets/${name}.${sha(body, "hex").slice(0, 10)}.${ext}`;
+  write(rel, body);
+  return "/" + rel;
+})();
+
+const kw = (s) => [s.name, s.nameMr, s.keywords, site.categories[s.category].name, site.categories[s.category].nameMr].join(" ").toLowerCase();
+
+/* ---------------- one language: shared fragments, components and pages ---------------- */
+// buildLang("en") writes the English pages (/…), buildLang("mr") the Marathi ones (/mr/…).
+// The body below is not indented, so the long HTML templates stay readable.
+function buildLang(lang) {
+LANG = lang;
+if (isMr()) services.filter((s) => !servicesMr[s.slug]).forEach((s) => warnings.push(`No Marathi text for ${s.name} (src/data/services.mr.json): its /mr page shows the English`));
+const NAME = T(site.name, site.nameMr);
+const DESC = T(site.descriptor, site.descriptorMr);
+const A = isMr() ? { ...site.address, ...site.addressMr } : site.address;
+const branchesL = branches.map((b) => (isMr() ? { ...b, name: b.nameMr || b.name, line1: b.line1Mr || b.line1, locality: b.localityMr || b.locality, city: b.cityMr || b.city } : b));
+const addrHtml = (sep = ",<br>") => `${esc(A.line1)}${sep}${esc(A.line2)}${sep}${esc(A.locality)}, ${esc(A.city)} ${esc(A.postalCode)}`;
+const hoursSummary = hoursSummaryText();
+const waGeneral = wa(T(`Hello ${site.name}, I need help with a service.`, `नमस्कार ${site.nameMr}, मला एका सेवेसाठी मदत हवी आहे.`));
+// Same wording as the panel's WhatsApp button in src/galaxy.js
+const waAbout = (s) => wa(T(`Hello ${site.name}, I need help with ${s.name}. Please tell me the documents and fee.`, `नमस्कार ${site.nameMr}, मला या सेवेसाठी मदत हवी आहे: ${s.nameMr}. कृपया लागणारी कागदपत्रे आणि शुल्क सांगा.`));
+const callTxt = `${T("Call", "कॉल करा")} ${esc(site.phoneDisplay)}`;
+const siteData = JSON.stringify({ name: NAME, phone: site.phoneDisplay, tel: site.phoneE164, whatsapp: site.whatsapp, hours: site.hours.week });
+const HOME = T("Home", "मुख्यपृष्ठ");
+// Breadcrumbs: [[text, English path], …]; the last one is the current page
+const crumbsNav = (items) => `<nav class="crumbs" aria-label="${T("Breadcrumb", "तुम्ही येथे आहात")}"><ol>${items.map(([t, h], i) => (i === items.length - 1 ? `<li aria-current="page">${esc(t)}</li>` : `<li><a href="${P(h)}">${esc(t)}</a></li>`)).join("")}</ol></nav>`;
+const crumbsLd = (items) => crumbs(items.map(([n, p]) => [n, P(p)]));
+
+/* ---- shared fragments ---- */
+const NAV = [["/", HOME, "home"], ["/services", T("Services", "सेवा")], ["/#how", T("How it works", "प्रक्रिया")], ["/about", T("About", "आमच्याविषयी")], ["/contact", T("Contact", "संपर्क")]];
+const navLink = ([h, t, icon], path) => `<a href="${P(h)}"${h === path ? ' aria-current="page"' : ""}>${icon ? ic(icon) : ""}${t}</a>`;
+// English | मराठी in the top strip: the same page in the other language. (404 is one shared page: it offers the Marathi home.)
+const langSwitch = (path) => `<nav class="lang" aria-label="${T("Language", "भाषा")}">${Object.entries(LANGS).map(([k, l]) => (k === LANG
+  ? `<span lang="${k}" aria-current="true">${l.name}</span>`
+  : `<a href="${inLang(path === "/404" ? "/" : path, k)}" lang="${k}" hreflang="${l.html}">${l.name}</a>`)).join("")}</nav>`;
+// Moving services bar, like the notice tickers on government sites: every service, right to left, without end.
+// It sits in the sticky header, so it stays at the top of every page. src/app.js moves it (with a copy for a seamless
+// loop); it stops on hover, can be dragged or swiped by hand, and has a Pause button that the device remembers.
+// Without JS it is a strip you can scroll sideways. The moving links are hidden from screen readers and the Tab key
+// (29 stops in the header of every page would be too many); "All services" in the bar and the menu reach the same pages.
+const ticker = () => {
+  const pause = '<svg class="ico" data-i="pause" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>';
+  const play = '<svg class="ico" data-i="play" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5.5v13L18.5 12z"/></svg>';
+  return `<div class="tkr" data-tkr>
+<a class="tkr-tag" href="${P("/services")}"><i aria-hidden="true"></i>${T("All services", "सर्व सेवा")}</a>
+<div class="tkr-view" aria-hidden="true"><ul class="tkr-list">${services.map((s) => `<li><a href="${svcUrl(s)}" tabindex="-1" data-c="${s.category}" draggable="false">${ic(CAT_ICON[s.category])}<b>${esc(sName(s))}</b><small lang="${other()}">${esc(sAlt(s))}</small></a></li>`).join("")}</ul></div>
+<button class="tkr-play" type="button" data-tkr-play hidden aria-label="${T("Pause the moving services bar", "सरकणारी सेवा-पट्टी थांबवा")}">${pause}${play}</button>
+</div>`;
+};
+const header = (path) => `
+<a class="skip" href="#main">${T("Skip to content", "मुख्य मजकुराकडे जा")}</a>
+<div class="topbar"><div class="wrap"><div class="topbar-l"><a href="${tel}">${ic("phone")}${esc(site.phoneDisplay)}</a><a href="${waGeneral}" ${ext}>${ic("chat")}WhatsApp</a></div><div class="topbar-r">${esc(hoursSummary)} · ${esc(A.locality)}${branchesL.length ? T(" & ", " व ") + branchesL.map((b) => esc(b.locality)).join(", ") : ""}</div>${langSwitch(path)}</div></div>
+<header class="hdr"><div class="wrap">
+<a class="brand" href="${P("/")}" aria-label="${esc(NAME)}, ${T("home", "मुख्यपृष्ठ")}">${logoImg({ w: 86, sizes: "(min-width: 1080px) 86px, (min-width: 720px) 77px, 62px", alt: "" })}<span class="brand-txt"><b>${esc(NAME)}</b><small>${esc(DESC)}</small></span></a>
+<nav class="nav" aria-label="${T("Main", "मुख्य मेनू")}">${NAV.map((n) => navLink(n, path)).join("")}</nav>
+<div class="tools">
+<button class="iconbtn" id="textsize" type="button" aria-pressed="false" title="${T("Larger text", "मोठा मजकूर")}"><span aria-hidden="true">A+</span><span class="sr">${T("Larger text", "मोठा मजकूर")}</span></button>
+<a class="btn btn-primary btn-sm hdr-call" href="${tel}">${ic("phone")}${esc(site.phoneDisplay)}</a>
+<details class="menu"><summary class="iconbtn" aria-label="${T("Menu", "मेनू")}">${ic("menu")}</summary><div class="menu-pop">${NAV.map((n) => navLink(n, path)).join("")}<a href="${tel}">${ic("phone")}${callTxt}</a></div></details>
+</div>
+</div>
+${ticker()}
+</header>`;
+
+const disclaimer = `<div class="notice">${ic("info")}<p>${T(
+  `<strong>${esc(site.name)} is a private facilitation centre, not a government office.</strong> We help you prepare and file applications. Government fees are charged as per the official rate, plus our service charge${site.centreId ? `. Centre ID: ${esc(site.centreId)}` : ""}.`,
+  `<strong>${esc(site.nameMr)} हे खासगी सुविधा केंद्र आहे, सरकारी कार्यालय नाही.</strong> आम्ही तुम्हाला अर्ज तयार करण्यास व दाखल करण्यास मदत करतो. सरकारी शुल्क अधिकृत दराने आकारले जाते, त्याशिवाय आमचे सेवा शुल्क लागते${site.centreId ? `. केंद्र क्रमांक: ${esc(site.centreId)}` : ""}.`,
+)}</p></div>`;
+
+// Floating Call + WhatsApp buttons (the old site had these too). `waHref` lets a service page prefill its own message.
+const waLbl = T("Chat on WhatsApp", "WhatsApp वर बोला");
+const fab = (waHref) => `<nav class="fab" aria-label="${T("Quick contact", "त्वरित संपर्क")}">
+<a class="fab-btn fab-call" href="${tel}" aria-label="${callTxt}"><span class="fab-ico">${ic("phone")}</span><span class="fab-lbl" aria-hidden="true">${callTxt}</span></a>
+<a class="fab-btn fab-wa" href="${waHref}" ${ext} aria-label="${waLbl}"><span class="fab-ico">${ic("whatsapp")}</span><span class="fab-lbl" aria-hidden="true">${waLbl}</span></a>
+</nav>`;
+
+const footer = (waHref = waGeneral) => `
+<footer class="ftr"><div class="wrap">
+<div class="ftr-grid">
+<div><div class="ftr-logo">${logoImg({ w: 124 })}</div><h2>${esc(NAME)}</h2><address>${addrHtml()}</address>
+<ul><li><a href="${tel}">${callTxt}</a></li><li><a href="${waGeneral}" ${ext}>WhatsApp ${esc(site.phoneDisplay)}</a></li>${site.email ? `<li><a href="mailto:${esc(site.email)}">${esc(site.email)}</a></li>` : ""}<li>${esc(hoursSummary)}</li></ul>${branchesL.map((b) => `<p class="mt-s"><strong>${esc(b.name)}</strong><br>${esc(b.line1)}, ${esc(b.locality)}, ${esc(b.city)} ${esc(b.postalCode)}</p>`).join("")}</div>
+<div><h2>${T("Certificates", "प्रमाणपत्रे")}</h2><ul>${services.filter((s) => s.category === "cert").slice(0, 6).map((s) => `<li><a href="${svcUrl(s)}">${esc(sName(s))}</a></li>`).join("")}</ul></div>
+<div><h2>${T("Licences &amp; legal", "परवाने व कायदेशीर")}</h2><ul>${services.filter((s) => ["biz", "legal"].includes(s.category) && s.popular).concat(services.filter((s) => s.slug === "udyam-registration-msme")).slice(0, 6).map((s) => `<li><a href="${svcUrl(s)}">${esc(sName(s))}</a></li>`).join("")}<li><a href="${P("/services")}">${T(`All ${services.length} services`, `सर्व ${services.length} सेवा`)}</a></li></ul></div>
+<div><h2>${T("About", "आमच्याविषयी")}</h2><ul><li><a href="${P("/about")}">${T("About us", "आमच्याविषयी")}</a></li><li><a href="${P("/contact")}">${T("Contact &amp; directions", "संपर्क व पत्ता")}</a></li><li><a href="${P("/feedback")}">${T("Feedback &amp; reviews", "अभिप्राय व रिव्ह्यू")}</a></li><li><a href="${P("/privacy-policy")}">${T("Privacy policy", "गोपनीयता धोरण")}</a></li></ul></div>
+</div>
+<p class="note">© ${YEAR} ${esc(NAME)}. ${site.centreId
+  ? T(`Aaple Sarkar Seva Kendra, Centre ID ${esc(site.centreId)}. A privately run centre in Worli, Mumbai, not a government office.`, `आपले सरकार सेवा केंद्र, केंद्र क्रमांक ${esc(site.centreId)}. वरळी, मुंबई येथील खासगीरीत्या चालवले जाणारे केंद्र, सरकारी कार्यालय नाही.`)
+  : T("A private facilitation centre in Worli, Mumbai. Not a government office.", "वरळी, मुंबई येथील खासगी सुविधा केंद्र. सरकारी कार्यालय नाही.")} ${T("Government fees as per official rates; service charges apply.", "सरकारी शुल्क अधिकृत दरानुसार; सेवा शुल्क लागू.")}</p>
+</div></footer>
+${fab(waHref)}`;
+
 function page({ path, title, description, body, schema = [], ogType = "website", head = "", waHref }) {
-  const url = abs(path);
-  if (title.length > 65) warnings.push(`Long title (${title.length}) on ${path}`);
-  if (description.length > 165 || description.length < 70) warnings.push(`Description length ${description.length} on ${path}`);
+  const here = P(path), url = abs(here);
+  if (title.length > 65) warnings.push(`Long title (${title.length}) on ${here}`);
+  if (description.length > 165 || description.length < 70) warnings.push(`Description length ${description.length} on ${here}`);
+  // Each page names its other-language twin, so Google shows Marathi searchers the /mr page
+  const alternates = path === "/404" ? "" : "\n" + Object.entries(LANGS).map(([k, l]) => `<link rel="alternate" hreflang="${l.html}" href="${abs(inLang(path, k))}">`).join("\n") + `\n<link rel="alternate" hreflang="x-default" href="${abs(path)}">`;
   const html = `<!doctype html>
-<html lang="en-IN">
+<html lang="${LANGS[LANG].html}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
-<link rel="canonical" href="${url}">
+<link rel="canonical" href="${url}">${alternates}
 <meta name="theme-color" content="#12306b">${PAGES_URL ? '\n<meta name="robots" content="noindex">' : ""}
 <meta property="og:type" content="${ogType}">
-<meta property="og:site_name" content="${esc(site.name)}">
+<meta property="og:site_name" content="${esc(NAME)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
-<meta property="og:url" content="${PAGES_URL ? PAGES_URL + (path === "/" ? "/" : path) : url}">
+<meta property="og:url" content="${PAGES_URL ? PAGES_URL + (here === "/" ? "/" : here) : url}">
 <meta property="og:image" content="${PAGES_URL || site.url}/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${esc(site.name)}, ${esc(site.descriptor)}. Call or WhatsApp ${esc(site.phoneDisplay)}">
-<meta property="og:locale" content="en_IN">
+<meta property="og:image:alt" content="${esc(NAME)}, ${esc(DESC)}. ${T("Call or WhatsApp", "कॉल किंवा WhatsApp:")} ${esc(site.phoneDisplay)}">
+<meta property="og:locale" content="${LANGS[LANG].og}">
+<meta property="og:locale:alternate" content="${LANGS[other()].og}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -254,51 +351,55 @@ ${footer(waHref)}
 </html>`;
   return rebase(html.replace(/\n\s+/g, "\n"));
 }
+// English path → its file: /about → about.html (English) or mr/about.html (Marathi); the Marathi home is mr.html (served at /mr)
+const emit = (path, file, opts) => {
+  write(isMr() ? (file === "index.html" ? "mr.html" : `mr/${file}`) : file, page({ path, ...opts }));
+  if (!isMr()) pages.push(path);
+};
 
-/* ---------------- components ---------------- */
-const kw = (s) => [s.name, s.nameMr, s.keywords, site.categories[s.category].name].join(" ").toLowerCase();
-// One compact row per service (replaces the old tall cards)
+/* ---- components ---- */
+// One compact row per service (replaces the old tall cards). The small line is the name in the other language.
 const row = (s) => `<li data-svc data-k="${esc(kw(s))}"><a class="svc-row" href="${svcUrl(s)}" data-c="${s.category}">
 <span class="svc-ico">${ic(CAT_ICON[s.category])}</span>
-<span class="svc-txt"><b>${esc(s.name)}</b><small lang="mr">${esc(s.nameMr)}</small></span>
-<span class="svc-docs">${s.documents.length} docs</span>${ic("arrow")}</a></li>`;
+<span class="svc-txt"><b>${esc(sName(s))}</b><small lang="${other()}">${esc(sAlt(s))}</small></span>
+<span class="svc-docs">${s.documents.length} ${T("docs", "कागदपत्रे")}</span>${ic("arrow")}</a></li>`;
 
 // "Service desk": category tabs + a short list for the chosen tab. Without JS every list shows, stacked.
 const desk = ({ search = false, level = 3 } = {}) => {
   const groups = [
     { key: "popular", name: "Popular", nameMr: "लोकप्रिय", icon: "star", items: services.filter((s) => s.popular) },
     ...Object.entries(site.categories).map(([k, c]) => ({ key: k, name: c.name, nameMr: c.nameMr, icon: CAT_ICON[k], items: services.filter((s) => s.category === k) })),
-  ];
+  ].map((g) => ({ ...g, t: T(g.name, g.nameMr), alt: T(g.nameMr, g.name) }));
   const h = `h${level}`;
   return `
 <div class="desk${search ? " desk-search" : ""}" data-desk>
-${search ? `<div class="search desk-q"><label class="sr" for="desk-q">Search all services</label>${ic("search")}<input id="desk-q" data-q type="search" placeholder="Search, e.g. caste, income, rent…" autocomplete="off" enterkeyhint="search"></div>
-<p class="count" data-count aria-live="polite">All ${services.length} services</p>` : ""}
+${search ? `<div class="search desk-q"><label class="sr" for="desk-q">${T("Search all services", "सर्व सेवा शोधा")}</label>${ic("search")}<input id="desk-q" data-q type="search" placeholder="${T("Search, e.g. caste, income, rent…", "शोधा, उदा. जात, उत्पन्न, भाडेकरार…")}" autocomplete="off" enterkeyhint="search"></div>
+<p class="count" data-count aria-live="polite">${T(`All ${services.length} services`, `सर्व ${services.length} सेवा`)}</p>` : ""}
 <div class="desk-body">
-<div class="desk-tabs" role="tablist" aria-label="Service categories" data-js hidden>${groups.map((g, i) => `<button class="desk-tab" type="button" role="tab" id="tab-${g.key}" aria-controls="panel-${g.key}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-c="${g.key}"><span class="desk-tab-ico">${ic(g.icon)}</span><span class="desk-tab-txt"><b>${esc(g.name)}</b><small lang="mr">${esc(g.nameMr)}</small></span><span class="desk-count">${g.items.length}</span></button>`).join("")}</div>
+<div class="desk-tabs" role="tablist" aria-label="${T("Service categories", "सेवांचे प्रकार")}" data-js hidden>${groups.map((g, i) => `<button class="desk-tab" type="button" role="tab" id="tab-${g.key}" aria-controls="panel-${g.key}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-c="${g.key}"><span class="desk-tab-ico">${ic(g.icon)}</span><span class="desk-tab-txt"><b>${esc(g.t)}</b><small lang="${other()}">${esc(g.alt)}</small></span><span class="desk-count">${g.items.length}</span></button>`).join("")}</div>
 <div class="desk-panels">
 ${groups.map((g) => `<section class="desk-panel" id="panel-${g.key}" data-panel="${g.key}">
-<${h} class="desk-h">${esc(g.name)} <span lang="mr">${esc(g.nameMr)}</span><span class="desk-h-n">${g.items.length} services</span></${h}>
+<${h} class="desk-h">${esc(g.t)} <span lang="${other()}">${esc(g.alt)}</span><span class="desk-h-n">${T(`${g.items.length} services`, `${g.items.length} सेवा`)}</span></${h}>
 <ul class="desk-list">${g.items.map(row).join("")}</ul></section>`).join("")}
-<div class="empty" data-empty><p><strong>No service matched your search.</strong></p><p>We handle many more government services. Tell us what you need.</p><a class="btn btn-wa" href="${waGeneral}" ${ext}>${ic("chat")}Ask on WhatsApp</a></div>
+<div class="empty" data-empty><p><strong>${T("No service matched your search.", "तुमच्या शोधाशी जुळणारी सेवा सापडली नाही.")}</strong></p><p>${T("We handle many more government services. Tell us what you need.", "आम्ही इतरही अनेक सरकारी सेवा देतो. तुम्हाला काय हवे ते आम्हाला सांगा.")}</p><a class="btn btn-wa" href="${waGeneral}" ${ext}>${ic("chat")}${T("Ask on WhatsApp", "WhatsApp वर विचारा")}</a></div>
 </div>
 </div>
-<p class="desk-foot">Can't find your service? <a href="${waGeneral}" ${ext}>Ask us on WhatsApp</a>${search ? "" : ` · <a href="/services">Browse all ${services.length} services</a>`}</p>
+<p class="desk-foot">${T("Can't find your service?", "तुमची सेवा सापडली नाही?")} <a href="${waGeneral}" ${ext}>${T("Ask us on WhatsApp", "WhatsApp वर विचारा")}</a>${search ? "" : ` · <a href="${P("/services")}">${T(`Browse all ${services.length} services`, `सर्व ${services.length} सेवा पाहा`)}</a>`}</p>
 </div>`;
 };
 
-const hoursTable = () => `<table class="hours"><caption class="sr">Opening hours</caption><tbody>${site.hours.week.map((d) => `<tr data-day="${d.day}"><th scope="row">${d.day}</th><td>${d.open ? `${nice(d.open)} – ${nice(d.close)}` : "Closed"}</td></tr>`).join("")}</tbody></table>${site.hours.confirmed ? "" : '<p class="note">Hours are being confirmed. Please call before visiting.</p>'}`;
+const hoursTable = () => `<table class="hours"><caption class="sr">${T("Opening hours", "कामकाजाच्या वेळा")}</caption><tbody>${site.hours.week.map((d) => `<tr data-day="${d.day}"><th scope="row">${dayName(d.day)}</th><td>${d.open ? `${nice(d.open)} – ${nice(d.close)}` : T("Closed", "बंद")}</td></tr>`).join("")}</tbody></table>${site.hours.confirmed ? "" : `<p class="note">${T("Hours are being confirmed. Please call before visiting.", "वेळा अजून निश्चित होत आहेत. येण्यापूर्वी कृपया फोन करा.")}</p>`}`;
 
-const branchHtml = () => branches.map((b) => `<p class="branch"><strong>${esc(b.name)}</strong>${esc(b.line1)}, ${esc(b.locality)}, ${esc(b.city)} ${esc(b.postalCode)}</p>`).join("");
+const branchHtml = () => branchesL.map((b) => `<p class="branch"><strong>${esc(b.name)}</strong>${esc(b.line1)}, ${esc(b.locality)}, ${esc(b.city)} ${esc(b.postalCode)}</p>`).join("");
 const statusPill = () => `<p class="status" data-status><i aria-hidden="true"></i><span>${esc(hoursSummary)}</span></p>`;
 
-const mapBox = () => `<div class="map"><div class="map-bg" aria-hidden="true"></div><div class="map-pin">${ic("pin")}<p><strong>${esc(site.address.locality)}, ${esc(site.address.city)} ${esc(site.address.postalCode)}</strong><br><span class="note">Near Kasturba Gandhi Nagar</span></p><div class="btn-row"><a class="btn btn-primary btn-sm" href="${directions}" ${ext}>${ic("pin")}Get directions</a><button class="btn btn-ghost btn-sm" type="button" data-map="${esc(mapEmbed)}">Show map here</button></div></div></div>`;
+const mapBox = () => `<div class="map"><div class="map-bg" aria-hidden="true"></div><div class="map-pin">${ic("pin")}<p><strong>${esc(A.locality)}, ${esc(A.city)} ${esc(A.postalCode)}</strong><br><span class="note">${esc(T("Near Kasturba Gandhi Nagar", site.addressMr.landmark))}</span></p><div class="btn-row"><a class="btn btn-primary btn-sm" href="${directions}" ${ext}>${ic("pin")}${T("Get directions", "मार्ग पाहा")}</a><button class="btn btn-ghost btn-sm" type="button" data-map="${esc(mapEmbed + T("", "&hl=mr"))}">${T("Show map here", "नकाशा इथे दाखवा")}</button></div></div></div>`;
 
 const steps = [
-  ["Tell us what you need", "Call, WhatsApp or walk in. We tell you which documents you need and what it will cost."],
-  ["Bring your documents", "We check every document before filing. Most rejections come from a missing or wrong paper."],
-  ["We file and follow up", "We submit the application, track it and update you on WhatsApp."],
-  ["Collect your certificate", "We let you know when it is ready to collect or download."],
+  [T("Tell us what you need", "तुम्हाला काय हवे ते सांगा"), T("Call, WhatsApp or walk in. We tell you which documents you need and what it will cost.", "फोन करा, WhatsApp करा किंवा थेट केंद्रावर या. कोणती कागदपत्रे लागतील आणि खर्च किती येईल हे आम्ही सांगतो.")],
+  [T("Bring your documents", "कागदपत्रे घेऊन या"), T("We check every document before filing. Most rejections come from a missing or wrong paper.", "अर्ज दाखल करण्यापूर्वी आम्ही प्रत्येक कागद तपासतो. बहुतेक अर्ज एखादा कागद कमी किंवा चुकीचा असल्यामुळेच नाकारले जातात.")],
+  [T("We file and follow up", "आम्ही अर्ज दाखल करून पाठपुरावा करतो"), T("We submit the application, track it and update you on WhatsApp.", "आम्ही अर्ज सादर करतो, त्याची स्थिती पाहत राहतो आणि तुम्हाला WhatsApp वर कळवतो.")],
+  [T("Collect your certificate", "प्रमाणपत्र घेऊन जा"), T("We let you know when it is ready to collect or download.", "प्रमाणपत्र घेण्यासाठी किंवा डाउनलोड करण्यासाठी तयार झाले की आम्ही तुम्हाला कळवतो.")],
 ];
 const stepsHtml = `<ol class="steps">${steps.map(([h, p]) => `<li class="reveal"><h3>${h}</h3><p>${p}</p></li>`).join("")}</ol>`;
 
@@ -307,77 +408,61 @@ const stepsHtml = `<ol class="steps">${steps.map(([h, p]) => `<li class="reveal"
 // owner's Google Sheet and sent to his WhatsApp, and the visitor stays on the page and needs no WhatsApp.
 // Without one, it opens WhatsApp (or the SMS app on phones) with the request written; the visitor taps Send.
 // The contact number is in the request either way, so the centre can call back on the right number.
+// Each service option's value is its English name in both languages, so the owner's sheet stays consistent.
 const req = '<span class="req" aria-hidden="true">*</span>';
 const formIntro = endpoint
-  ? "Send us your name, contact number and the service you need. Press Submit and your request comes straight to us. You do not need WhatsApp. We will call you back."
-  : "Send us your name, contact number and the service you need. It opens WhatsApp with your request already written. Just tap Send and we will call you back.";
+  ? T("Send us your name, contact number and the service you need. Press Submit and your request comes straight to us. You do not need WhatsApp. We will call you back.", "तुमचे नाव, संपर्क क्रमांक आणि हवी असलेली सेवा आम्हाला पाठवा. ‘विनंती पाठवा’ दाबताच तुमची विनंती थेट आमच्याकडे येते. त्यासाठी WhatsApp ची गरज नाही. आम्ही तुम्हाला परत फोन करू.")
+  : T("Send us your name, contact number and the service you need. It opens WhatsApp with your request already written. Just tap Send and we will call you back.", "तुमचे नाव, संपर्क क्रमांक आणि हवी असलेली सेवा आम्हाला पाठवा. WhatsApp उघडेल आणि त्यात तुमची विनंती आधीच लिहिलेली असेल. फक्त Send दाबा, आम्ही तुम्हाला परत फोन करू.");
 const formButtons = endpoint
-  ? `<button class="btn btn-primary" type="submit" data-submit>${ic("arrow")}<span data-submit-t>Submit request</span></button>`
-  : `<button class="btn btn-wa" type="submit">${ic("chat")}Send on WhatsApp</button><button class="btn btn-ghost btn-sms" type="button" data-sms data-js hidden>${ic("chat")}No WhatsApp? Send as SMS</button>`;
+  ? `<button class="btn btn-primary" type="submit" data-submit>${ic("arrow")}<span data-submit-t>${T("Submit request", "विनंती पाठवा")}</span></button>`
+  : `<button class="btn btn-wa" type="submit">${ic("chat")}${T("Send on WhatsApp", "WhatsApp वर पाठवा")}</button><button class="btn btn-ghost btn-sms" type="button" data-sms data-js hidden>${ic("chat")}${T("No WhatsApp? Send as SMS", "WhatsApp नाही? SMS ने पाठवा")}</button>`;
 const formNote = endpoint
-  ? `Your request is sent to our team only. Prefer to talk? Call <a href="${tel}">${esc(site.phoneDisplay)}</a>.`
-  : `Your details go straight to our WhatsApp. This website does not store them. Or call <a href="${tel}">${esc(site.phoneDisplay)}</a>.`;
+  ? T(`Your request is sent to our team only. Prefer to talk? Call <a href="${tel}">${esc(site.phoneDisplay)}</a>.`, `तुमची विनंती फक्त आमच्या टीमकडे जाते. बोलायचे आहे? <a href="${tel}">${esc(site.phoneDisplay)}</a> वर फोन करा.`)
+  : T(`Your details go straight to our WhatsApp. This website does not store them. Or call <a href="${tel}">${esc(site.phoneDisplay)}</a>.`, `तुमची माहिती थेट आमच्या WhatsApp वर येते. ही वेबसाइट ती साठवत नाही. किंवा <a href="${tel}">${esc(site.phoneDisplay)}</a> वर फोन करा.`);
 // Shown by app.js after a successful send, and when sending fails (with WhatsApp and Call as a way out).
 const formAfter = !endpoint ? "" : `
-<div class="sent" data-sent hidden tabindex="-1"><h3>${ic("check")}Request sent</h3><p data-sent-t></p><button class="btn btn-ghost btn-sm" type="button" data-again>Send another request</button></div>`;
+<div class="sent" data-sent hidden tabindex="-1"><h3>${ic("check")}${T("Request sent", "विनंती पाठवली")}</h3><p data-sent-t></p><button class="btn btn-ghost btn-sm" type="button" data-again>${T("Send another request", "आणखी एक विनंती पाठवा")}</button></div>`;
 const enquiryForm = (preset = "") => `
 <form class="form" data-enquiry ${endpoint ? `data-endpoint action="${esc(endpoint)}" method="post"` : `action="https://wa.me/${site.whatsapp}" method="get" target="_blank"`} novalidate>
-<p class="note mb-0">Fields marked ${req.replace(' aria-hidden="true"', "")} are required.</p>
+<p class="note mb-0">${T(`Fields marked ${req.replace(' aria-hidden="true"', "")} are required.`, `${req.replace(' aria-hidden="true"', "")} खूण असलेली माहिती भरणे आवश्यक आहे.`)}</p>
 <div class="two">
-<div class="field"><label for="f-name">Your name ${req}</label><input id="f-name" name="name" autocomplete="name" required aria-describedby="e-name"><span class="err" id="e-name" aria-live="polite"></span></div>
-<div class="field"><label for="f-phone">Contact number ${req}</label><input id="f-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" required aria-describedby="e-phone h-phone" placeholder="10-digit mobile number"><small id="h-phone">We call you back on this number. It does not have to be your WhatsApp number.</small><span class="err" id="e-phone" aria-live="polite"></span></div>
+<div class="field"><label for="f-name">${T("Your name", "तुमचे नाव")} ${req}</label><input id="f-name" name="name" autocomplete="name" required aria-describedby="e-name"><span class="err" id="e-name" aria-live="polite"></span></div>
+<div class="field"><label for="f-phone">${T("Contact number", "संपर्क क्रमांक")} ${req}</label><input id="f-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" required aria-describedby="e-phone h-phone" placeholder="${T("10-digit mobile number", "10 अंकी मोबाइल क्रमांक")}"><small id="h-phone">${T("We call you back on this number. It does not have to be your WhatsApp number.", "आम्ही या क्रमांकावर तुम्हाला परत फोन करू. हा तुमचा WhatsApp क्रमांकच असायला हवा असे नाही.")}</small><span class="err" id="e-phone" aria-live="polite"></span></div>
 </div>
-<div class="field"><label for="f-service">Service needed ${req}</label><select id="f-service" name="service" required aria-describedby="e-service"><option value="">Choose a service</option>${services.map((s) => `<option${s.name === preset ? " selected" : ""}>${esc(s.name)}</option>`).join("")}<option>Something else</option></select><span class="err" id="e-service" aria-live="polite"></span></div>
-<div class="field"><label for="f-text">Message <span class="note">(optional)</span></label><textarea id="f-text" name="text" placeholder="For example: I need it for college admission."></textarea></div>
-${endpoint ? `<div class="hp" aria-hidden="true"><label for="f-web">Leave this empty</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>` : ""}
+<div class="field"><label for="f-service">${T("Service needed", "हवी असलेली सेवा")} ${req}</label><select id="f-service" name="service" required aria-describedby="e-service"><option value="">${T("Choose a service", "सेवा निवडा")}</option>${services.map((s) => `<option value="${esc(s.name)}"${s.name === preset ? " selected" : ""}>${esc(sName(s))}</option>`).join("")}<option value="Something else">${T("Something else", "इतर सेवा")}</option></select><span class="err" id="e-service" aria-live="polite"></span></div>
+<div class="field"><label for="f-text">${T("Message", "संदेश")} <span class="note">${T("(optional)", "(ऐच्छिक)")}</span></label><textarea id="f-text" name="text" placeholder="${T("For example: I need it for college admission.", "उदा. कॉलेज प्रवेशासाठी हवे आहे.")}"></textarea></div>
+${endpoint ? `<div class="hp" aria-hidden="true"><label for="f-web">${T("Leave this empty", "हे रिकामे ठेवा")}</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>` : ""}
 <div class="btn-row">${formButtons}</div>
 <p class="note" data-form-msg aria-live="polite">${formNote}</p>
-${endpoint ? `<div class="btn-row" data-fallback hidden><a class="btn btn-wa btn-sm" data-fallback-wa href="${waGeneral}" ${ext}>${ic("chat")}Send on WhatsApp instead</a><a class="btn btn-ghost btn-sm" href="${tel}">${ic("phone")}Call ${esc(site.phoneDisplay)}</a></div>` : ""}
+${endpoint ? `<div class="btn-row" data-fallback hidden><a class="btn btn-wa btn-sm" data-fallback-wa href="${waGeneral}" ${ext}>${ic("chat")}${T("Send on WhatsApp instead", "त्याऐवजी WhatsApp वर पाठवा")}</a><a class="btn btn-ghost btn-sm" href="${tel}">${ic("phone")}${callTxt}</a></div>` : ""}
 </form>${formAfter}`;
 
 const faqs = [
-  ["Are you a government office?", `No. ${site.name} is a private facilitation centre in Worli. We help you prepare documents and file applications on the official government portals. The certificate itself is issued by the government department.`],
-  ["How much does it cost?", "You pay the official government fee plus our service charge. The total depends on the service, so ask us on WhatsApp or at the counter and we will tell you before we start."],
-  ["How long does a certificate take?", "It depends on the certificate and on the government office. Some services, like a notary or a digital life certificate, are done the same day. Certificates such as caste or income usually take a few weeks. We tell you the expected time for your case."],
-  ["Do I need to visit the centre?", "For most services, yes, at least once, because original documents need to be checked and some services need a fingerprint or photo. You can share the documents on WhatsApp first so we can check that nothing is missing."],
-  ["Which languages do you speak?", "Marathi, Hindi and English."],
-  ["Is my information safe?", `We use your documents only for your application. ${endpoint ? "Details you send through our request form go only to our team, to call you back." : "This website does not collect or store personal data."} See our privacy policy for details.`],
+  [T("Are you a government office?", "तुम्ही सरकारी कार्यालय आहात का?"), T(`No. ${site.name} is a private facilitation centre in Worli. We help you prepare documents and file applications on the official government portals. The certificate itself is issued by the government department.`, `नाही. ${site.nameMr} हे वरळीतील खासगी सुविधा केंद्र आहे. आम्ही कागदपत्रे तयार करण्यास आणि अधिकृत सरकारी पोर्टलवर अर्ज दाखल करण्यास मदत करतो. प्रमाणपत्र मात्र संबंधित सरकारी विभागच देतो.`)],
+  [T("How much does it cost?", "खर्च किती येतो?"), T("You pay the official government fee plus our service charge. The total depends on the service, so ask us on WhatsApp or at the counter and we will tell you before we start.", "तुम्ही अधिकृत सरकारी शुल्क आणि आमचे सेवा शुल्क भरता. एकूण खर्च सेवेनुसार बदलतो, म्हणून WhatsApp वर किंवा काउंटरवर विचारा. काम सुरू करण्यापूर्वीच आम्ही तुम्हाला सांगतो.")],
+  [T("How long does a certificate take?", "प्रमाणपत्र मिळायला किती वेळ लागतो?"), T("It depends on the certificate and on the government office. Some services, like a notary or a digital life certificate, are done the same day. Certificates such as caste or income usually take a few weeks. We tell you the expected time for your case.", "हे प्रमाणपत्रावर आणि सरकारी कार्यालयावर अवलंबून असते. नोटरी किंवा डिजिटल हयात प्रमाणपत्रासारख्या काही सेवा त्याच दिवशी होतात. जात किंवा उत्पन्न प्रमाणपत्रासारख्या प्रमाणपत्रांना साधारण काही आठवडे लागतात. तुमच्या कामाला किती वेळ लागेल हे आम्ही तुम्हाला सांगतो.")],
+  [T("Do I need to visit the centre?", "मला केंद्रावर यावे लागेल का?"), T("For most services, yes, at least once, because original documents need to be checked and some services need a fingerprint or photo. You can share the documents on WhatsApp first so we can check that nothing is missing.", "बहुतेक सेवांसाठी हो, किमान एकदा. कारण मूळ कागदपत्रे तपासावी लागतात आणि काही सेवांसाठी बोटांचे ठसे किंवा फोटो लागतो. काही राहून गेले नाही ना हे तपासण्यासाठी तुम्ही आधी कागदपत्रे WhatsApp वर पाठवू शकता.")],
+  [T("Which languages do you speak?", "तुम्ही कोणत्या भाषांमध्ये बोलता?"), T("Marathi, Hindi and English.", "मराठी, हिंदी आणि इंग्रजी.")],
+  [T("Is my information safe?", "माझी माहिती सुरक्षित आहे का?"), T(`We use your documents only for your application. ${endpoint ? "Details you send through our request form go only to our team, to call you back." : "This website does not collect or store personal data."} See our privacy policy for details.`, `तुमची कागदपत्रे आम्ही फक्त तुमच्या अर्जासाठीच वापरतो. ${endpoint ? "विनंती फॉर्ममधून पाठवलेली माहिती फक्त तुम्हाला परत फोन करण्यासाठी आमच्या टीमकडे जाते." : "ही वेबसाइट कोणतीही वैयक्तिक माहिती गोळा करत नाही किंवा साठवत नाही."} अधिक माहितीसाठी आमचे गोपनीयता धोरण पाहा.`)],
 ];
 const faqHtml = `<div class="faq">${faqs.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}</div>`;
-const faqSchema = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faqs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
+const faqSchema = { "@context": "https://schema.org", "@type": "FAQPage", inLanguage: LANGS[LANG].html, mainEntity: faqs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
 
-
-/* ---------------- pages ---------------- */
-rmSync(OUT, { recursive: true, force: true });
-mkdirSync(OUT, { recursive: true });
-const pages = [];
-const emit = (path, file, opts) => { write(file, page({ path, ...opts })); if (path !== "/404") pages.push(path); };
-
-// Trust numbers band (home + about). The final figure is in the HTML; app.js counts up to it once, on scroll.
-const inr = new Intl.NumberFormat("en-IN");
+// Trust numbers band (home + about). The final figure is in the HTML (search engines, no JS, reduced motion);
+// app.js rolls the digits up like an odometer and fills the ring round each icon whenever the band scrolls into view.
 const statsBand = () => {
   const items = site.stats?.items || [];
   if (!items.length) return "";
   return `
 <section class="stats" aria-labelledby="stats-h"><div class="wrap">
-<div class="stats-head"><h2 id="stats-h">Trusted by thousands of applicants in Mumbai</h2><p lang="mr">मुंबईतील हजारो अर्जदारांचा विश्वास</p></div>
+<div class="stats-head"><h2 id="stats-h">${T("Trusted by thousands of applicants in Mumbai", "मुंबईतील हजारो अर्जदारांचा विश्वास")}</h2><p lang="${other()}">${T("मुंबईतील हजारो अर्जदारांचा विश्वास", "Trusted by thousands of applicants in Mumbai")}</p></div>
 <ul class="stats-grid">${items.map((it) => {
     const n = it.value === "years" ? years : Number(it.value), plus = it.value === "years" ? "" : "+";
-    return `<li class="stat"><span class="stat-ico">${ic(it.icon)}</span><b class="stat-n" data-stat="${n}" data-suffix="${plus}">${inr.format(n)}${plus}</b><span class="stat-l">${esc(it.label)}</span><small lang="mr">${esc(it.labelMr)}</small></li>`;
+    return `<li class="stat"><span class="stat-ico"><svg class="stat-ring" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28"/></svg>${ic(it.icon)}</span><b class="stat-n" data-stat="${n}" data-suffix="${plus}">${inr.format(n)}${plus}</b><span class="stat-l">${esc(T(it.label, it.labelMr))}</span><small lang="${other()}">${esc(T(it.labelMr, it.label))}</small></li>`;
   }).join("")}</ul>
-${site.stats.asOf ? `<p class="stats-note">From our centre's records, ${esc(site.stats.asOf)}.</p>` : ""}
+${site.stats.asOf ? `<p class="stats-note">${T(`From our centre's records, ${esc(site.stats.asOf)}.`, `आमच्या केंद्राच्या नोंदींनुसार, ${esc(monthsMr(site.stats.asOf))}.`)}</p>` : ""}
 </div></section>`;
 };
-
-// Feature assets (src/<name>.js|css): hashed files under assets/, linked only from the pages that use them.
-const featureFiles = {};
-const feature = (name, ext) => featureFiles[`${name}.${ext}`] ||= (() => {
-  const raw = readFileSync(join(SRC, `${name}.${ext}`), "utf8");
-  const body = ext === "css" ? minCss(raw) : raw;
-  const rel = `assets/${name}.${sha(body, "hex").slice(0, 10)}.${ext}`;
-  write(rel, body);
-  return "/" + rel;
-})();
 
 // 3D service galaxy (the top of the home page). Without JS it is a grid of the same links; src/galaxy.js turns it into a
 // dotted tricolour planet that keeps turning, with the services orbiting it.
@@ -385,7 +470,7 @@ const galaxyHead = () => `<link rel="stylesheet" href="${feature("galaxy", "css"
 const galaxy = () => {
   const cats = Object.entries(site.categories);
   const mark = logoMeta ? `<img src="${hashedImg("logo", "mark-144")}" srcset="${hashedImg("logo", "mark-96")} 66w, ${hashedImg("logo", "mark-144")} 99w" sizes="(min-width: 960px) 40px, 30px" width="66" height="96" alt="" decoding="async">` : `<b>TE</b>`; // above the fold: not lazy
-  const data = { cats: Object.fromEntries(cats.map(([k, c]) => [k, c.name])), items: services.map((s) => ({ c: s.category, s: s.summary, d: s.documents.slice(0, 4), x: s.documents.length })) };
+  const data = { cats: Object.fromEntries(cats.map(([k, c]) => [k, T(c.name, c.nameMr)])), items: services.map((s) => ({ c: s.category, s: sText(s, "summary"), d: sText(s, "documents").slice(0, 4), x: s.documents.length })) };
   const x = '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
   const spin = '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>';
   const pause = '<svg class="ico" data-i="pause" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>';
@@ -393,90 +478,93 @@ const galaxy = () => {
   return `
 <section class="gx" id="explore" aria-labelledby="gx-h">
 <div class="wrap">
-<div class="gx-head"><p class="gx-kicker">${esc(site.descriptor.split(",")[0])}, ${esc(site.address.city)}</p><h2 class="sr" id="gx-h">Explore all ${services.length} services</h2></div>
+<div class="gx-head"><p class="gx-kicker">${esc(DESC.split(",")[0])}, ${esc(A.city)}</p><h2 class="sr" id="gx-h">${T(`Explore all ${services.length} services`, `सर्व ${services.length} सेवा पाहा`)}</h2></div>
 <div class="gx-stage" data-galaxy>
 <div class="gx-core" aria-hidden="true">${mark}</div>
-<ul class="gx-list">${services.map((s, i) => `<li class="gx-item" data-c="${s.category}"><a class="gx-card" href="${svcUrl(s)}" data-i="${i}"><span class="gx-ico">${ic(CAT_ICON[s.category])}</span><span class="gx-txt"><b>${esc(s.name)}</b><small lang="mr">${esc(s.nameMr)}</small></span></a></li>`).join("")}</ul>
+<ul class="gx-list">${services.map((s, i) => `<li class="gx-item" data-c="${s.category}"><a class="gx-card" href="${svcUrl(s)}" data-i="${i}"><span class="gx-ico">${ic(CAT_ICON[s.category])}</span><span class="gx-txt"><b>${esc(sName(s))}</b><small lang="${other()}">${esc(sAlt(s))}</small></span></a></li>`).join("")}</ul>
 <div class="gx-panel" role="dialog" aria-modal="true" aria-labelledby="gx-p-h" tabindex="-1" hidden>
-<button class="gx-x" type="button" aria-label="Close">${x}</button>
+<button class="gx-x" type="button" aria-label="${T("Close", "बंद करा")}">${x}</button>
 <p class="gx-p-cat" data-p="cat"></p>
 <h3 id="gx-p-h" data-p="name"></h3>
-<p class="gx-p-mr" lang="mr" data-p="mr"></p>
+<p class="gx-p-mr" lang="${other()}" data-p="mr"></p>
 <p class="gx-p-sum" data-p="sum"></p>
-<p class="gx-p-dh">Documents you need</p>
+<p class="gx-p-dh">${T("Documents you need", "लागणारी कागदपत्रे")}</p>
 <ul class="gx-p-docs" data-p="docs"></ul>
 <p class="gx-p-more" data-p="more"></p>
-<div class="btn-row"><a class="btn btn-wa" data-p="wa" href="${waGeneral}" ${ext}>${ic("chat")}WhatsApp us about this</a><a class="btn btn-ghost" data-p="link" href="/services">See full checklist${ic("arrow")}</a></div>
+<div class="btn-row"><a class="btn btn-wa" data-p="wa" href="${waGeneral}" ${ext}>${ic("chat")}${T("WhatsApp us about this", "याबद्दल WhatsApp करा")}</a><a class="btn btn-ghost" data-p="link" href="${P("/services")}">${T("See full checklist", "संपूर्ण यादी पाहा")}${ic("arrow")}</a></div>
 </div>
 </div>
-<div class="gx-ctl gx-js"><p class="gx-hint">${spin}<span data-hint>Drag to spin · click a service</span></p><button class="gx-play" type="button" data-play aria-label="Pause the spinning globe">${pause}${play}<span data-play-t>Pause</span></button></div>
-<p class="gx-foot">Can't find yours? <a href="${waGeneral}" ${ext}>Ask us on WhatsApp</a> · <a href="/services">See all ${services.length} as a list</a></p>
+<div class="gx-ctl gx-js"><p class="gx-hint">${spin}<span data-hint>${T("Drag to spin · click a service", "फिरवण्यासाठी ओढा · सेवेवर क्लिक करा")}</span></p><button class="gx-play" type="button" data-play aria-label="${T("Pause the spinning globe", "फिरणारा गोल थांबवा")}">${pause}${play}<span data-play-t>${T("Pause", "थांबवा")}</span></button></div>
+<p class="gx-foot">${T("Can't find yours?", "तुमची सेवा सापडली नाही?")} <a href="${waGeneral}" ${ext}>${T("Ask us on WhatsApp", "WhatsApp वर विचारा")}</a> · <a href="${P("/services")}">${T(`See all ${services.length} as a list`, `सर्व ${services.length} सेवा यादीत पाहा`)}</a></p>
 </div>
 <script type="application/json" id="galaxy-data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>
 </section>`;
 };
 
+/* ---- pages ---- */
 // Home
-const QUICK = [["Caste", "caste"], ["Income", "income"], ["Domicile", "domicile"], ["PAN card", "pan"], ["Rent agreement", "leave license"], ["Name change", "gazette"]];
+const QUICK = isMr()
+  ? [["जात", "जात"], ["उत्पन्न", "उत्पन्न"], ["अधिवास", "अधिवास"], ["पॅन कार्ड", "पॅन"], ["भाडेकरार", "लायसन्स करार"], ["नाव बदल", "नाव बदल"]]
+  : [["Caste", "caste"], ["Income", "income"], ["Domicile", "domicile"], ["PAN card", "pan"], ["Rent agreement", "leave license"], ["Name change", "gazette"]];
 emit("/", "index.html", {
-  title: `Aaple Sarkar Seva Kendra in Worli | ${site.name}`,
-  description: `Caste, income, domicile, PAN, passport, Gumasta and 20+ government services in Worli, Mumbai. Documents checked, filed and followed up. Call ${site.phoneDisplay}.`,
+  title: T(`Aaple Sarkar Seva Kendra in Worli | ${site.name}`, `वरळीतील आपले सरकार सेवा केंद्र | ${site.nameMr}`),
+  description: T(`Caste, income, domicile, PAN, passport, Gumasta and 20+ government services in Worli, Mumbai. Documents checked, filed and followed up. Call ${site.phoneDisplay}.`, `वरळी, मुंबईत जात, उत्पन्न, अधिवास, पॅन, पासपोर्ट, गुमास्ता यांसह 20+ सरकारी सेवा. कागदपत्रांची तपासणी, अर्ज आणि पाठपुरावा. कॉल: ${site.phoneDisplay}.`),
   schema: [business, faqSchema],
   head: galaxyHead(),
   body: `
 ${galaxy()}
 <section class="hero"><div class="wrap hero-grid">
 <div>
-<p class="eyebrow">${ic("pin")}${esc(site.descriptor)}, Mumbai</p>
-<h1>Government certificates and documents, <span class="hl">handled properly.</span></h1>
-<p class="lede">Caste, income, domicile, PAN, passport, Gumasta, rent agreements and ${services.length - 7} more services. We check your documents before filing, submit the application, and follow it up until it is issued.</p>
-<div class="btn-row"><a class="btn btn-wa" href="${waGeneral}" ${ext}>${ic("chat")}WhatsApp us</a><a class="btn btn-ghost" href="${tel}">${ic("phone")}Call ${esc(site.phoneDisplay)}</a></div>
-<ul class="trust"><li>${ic("check")}Serving Worli since ${site.since}</li><li>${ic("check")}Documents checked before filing</li><li>${ic("check")}Help in Marathi, Hindi and English</li></ul>
+<p class="eyebrow">${ic("pin")}${esc(DESC)}, ${esc(A.city)}</p>
+<h1>${T(`Government certificates and documents, <span class="hl">handled properly.</span>`, `सरकारी प्रमाणपत्रे आणि कागदपत्रांचे काम, <span class="hl">अचूक आणि व्यवस्थित.</span>`)}</h1>
+<p class="lede">${T(`Caste, income, domicile, PAN, passport, Gumasta, rent agreements and ${services.length - 7} more services. We check your documents before filing, submit the application, and follow it up until it is issued.`, `जात, उत्पन्न, अधिवास, पॅन, पासपोर्ट, गुमास्ता, भाडेकरार आणि आणखी ${services.length - 7} सेवा. अर्ज दाखल करण्यापूर्वी आम्ही तुमची कागदपत्रे तपासतो, अर्ज सादर करतो आणि प्रमाणपत्र मिळेपर्यंत पाठपुरावा करतो.`)}</p>
+<div class="btn-row"><a class="btn btn-wa" href="${waGeneral}" ${ext}>${ic("chat")}${T("WhatsApp us", "WhatsApp करा")}</a><a class="btn btn-ghost" href="${tel}">${ic("phone")}${callTxt}</a></div>
+<ul class="trust"><li>${ic("check")}${T(`Serving Worli since ${site.since}`, `${site.since} पासून वरळीत सेवा`)}</li><li>${ic("check")}${T("Documents checked before filing", "दाखल करण्यापूर्वी कागदपत्रांची तपासणी")}</li><li>${ic("check")}${T("Help in Marathi, Hindi and English", "मराठी, हिंदी आणि इंग्रजीत मदत")}</li></ul>
 <div class="mt-s">${statusPill()}</div>
 </div>
 <div class="finder">
-<h2>What do you need?</h2>
-<div class="search"><label class="sr" for="finder-q">Search all services</label>${ic("search")}<input id="finder-q" type="search" placeholder="Type a service, e.g. caste" autocomplete="off" enterkeyhint="go" aria-controls="finder-results"></div>
-<div class="quick" aria-label="Popular searches">${QUICK.map(([t, q]) => `<a href="/services?q=${encodeURIComponent(q)}" data-fill="${esc(q)}">${t}</a>`).join("")}</div>
-<ul class="results" id="finder-results" aria-label="Matching services">${services.map((s) => `<li data-k="${esc(kw(s))}" data-pop="${s.popular ? 1 : 0}"${s.popular ? "" : " hidden"}><a href="${svcUrl(s)}"><span>${esc(s.name)}</span><small>${s.documents.length} documents</small></a></li>`).join("")}</ul>
-<p class="finder-foot" id="finder-none" hidden>No match. <a href="${waGeneral}" ${ext}>Ask us on WhatsApp</a>, we handle many more services.</p>
-<p class="finder-foot"><a href="/services">See all ${services.length} services</a></p>
+<h2>${T("What do you need?", "तुम्हाला काय हवे आहे?")}</h2>
+<div class="search"><label class="sr" for="finder-q">${T("Search all services", "सर्व सेवा शोधा")}</label>${ic("search")}<input id="finder-q" type="search" placeholder="${T("Type a service, e.g. caste", "सेवेचे नाव लिहा, उदा. जात")}" autocomplete="off" enterkeyhint="go" aria-controls="finder-results"></div>
+<div class="quick" aria-label="${T("Popular searches", "लोकप्रिय शोध")}">${QUICK.map(([t, q]) => `<a href="${P(`/services?q=${encodeURIComponent(q)}`)}" data-fill="${esc(q)}">${t}</a>`).join("")}</div>
+<ul class="results" id="finder-results" aria-label="${T("Matching services", "जुळणाऱ्या सेवा")}">${services.map((s) => `<li data-k="${esc(kw(s))}" data-pop="${s.popular ? 1 : 0}"${s.popular ? "" : " hidden"}><a href="${svcUrl(s)}"><span>${esc(sName(s))}</span><small>${T(`${s.documents.length} documents`, `${s.documents.length} कागदपत्रे`)}</small></a></li>`).join("")}</ul>
+<p class="finder-foot" id="finder-none" hidden>${T("No match.", "काही जुळले नाही.")} <a href="${waGeneral}" ${ext}>${T("Ask us on WhatsApp", "WhatsApp वर विचारा")}</a>${T(", we handle many more services.", ", आम्ही आणखी अनेक सेवा देतो.")}</p>
+<p class="finder-foot"><a href="${P("/services")}">${T(`See all ${services.length} services`, `सर्व ${services.length} सेवा पाहा`)}</a></p>
 </div>
 </div></section>
 ${statsBand()}
 <section class="sec" id="services" aria-labelledby="services-h"><div class="wrap">
-<div class="sec-head"><div><p class="kicker">Services</p><h2 id="services-h">Everything we help with</h2></div><p>Pick a category, then open a service to see its document checklist.</p></div>
+<div class="sec-head"><div><p class="kicker">${T("Services", "सेवा")}</p><h2 id="services-h">${T("Everything we help with", "आम्ही कशाकशात मदत करतो")}</h2></div><p>${T("Pick a category, then open a service to see its document checklist.", "प्रकार निवडा, मग सेवा उघडून तिच्या कागदपत्रांची यादी पाहा.")}</p></div>
 ${desk({ search: false, level: 3 })}
 </div></section>
 
 <section class="sec sec-alt" id="how" aria-labelledby="how-h"><div class="wrap">
-<div class="sec-head"><div><p class="kicker">How it works</p><h2 id="how-h">Four steps, one visit for most services</h2></div></div>
+<div class="sec-head"><div><p class="kicker">${T("How it works", "प्रक्रिया")}</p><h2 id="how-h">${T("Four steps, one visit for most services", "चार पायऱ्या; बहुतेक सेवांसाठी एकच फेरी")}</h2></div></div>
 ${stepsHtml}
 </div></section>
 
 <section class="sec" aria-labelledby="why-h"><div class="wrap">
-<div class="sec-head"><div><p class="kicker">Why people come to us</p><h2 id="why-h">Less running around, fewer rejections</h2></div></div>
+<div class="sec-head"><div><p class="kicker">${T("Why people come to us", "लोक आमच्याकडे का येतात")}</p><h2 id="why-h">${T("Less running around, fewer rejections", "कमी धावपळ, कमी नकार")}</h2></div></div>
 <div class="feats">
-<div class="feat reveal"><span class="card-ico">${ic("list")}</span><div><h3>Documents checked first</h3><p>We go through every paper before filing, so your application is not sent back for a missing document.</p></div></div>
-<div class="feat reveal"><span class="card-ico">${ic("bell")}</span><div><h3>Updates on WhatsApp</h3><p>No need to keep calling or visiting. We message you when there is progress or when we need something.</p></div></div>
-<div class="feat reveal"><span class="card-ico">${ic("lang")}</span><div><h3>Help in your language</h3><p>We explain forms and requirements in Marathi, Hindi or English, whichever you prefer.</p></div></div>
-<div class="feat reveal"><span class="card-ico">${ic("shield")}</span><div><h3>Clear about cost</h3><p>You know the government fee and our service charge before we start. No surprises later.</p></div></div>
+<div class="feat reveal"><span class="card-ico">${ic("list")}</span><div><h3>${T("Documents checked first", "आधी कागदपत्रांची तपासणी")}</h3><p>${T("We go through every paper before filing, so your application is not sent back for a missing document.", "अर्ज दाखल करण्यापूर्वी आम्ही प्रत्येक कागद तपासतो, त्यामुळे एखादा कागद कमी असल्याने तुमचा अर्ज परत येत नाही.")}</p></div></div>
+<div class="feat reveal"><span class="card-ico">${ic("bell")}</span><div><h3>${T("Updates on WhatsApp", "WhatsApp वर अपडेट")}</h3><p>${T("No need to keep calling or visiting. We message you when there is progress or when we need something.", "सारखे फोन करण्याची किंवा चकरा मारण्याची गरज नाही. काम पुढे सरकले किंवा आम्हाला काही हवे असले की आम्ही तुम्हाला मेसेज करतो.")}</p></div></div>
+<div class="feat reveal"><span class="card-ico">${ic("lang")}</span><div><h3>${T("Help in your language", "तुमच्या भाषेत मदत")}</h3><p>${T("We explain forms and requirements in Marathi, Hindi or English, whichever you prefer.", "अर्ज आणि आवश्यक गोष्टी आम्ही मराठी, हिंदी किंवा इंग्रजीत, तुम्हाला सोयीच्या भाषेत समजावून सांगतो.")}</p></div></div>
+<div class="feat reveal"><span class="card-ico">${ic("shield")}</span><div><h3>${T("Clear about cost", "खर्चाबाबत स्पष्टता")}</h3><p>${T("You know the government fee and our service charge before we start. No surprises later.", "काम सुरू करण्यापूर्वीच तुम्हाला सरकारी शुल्क आणि आमचे सेवा शुल्क कळते. नंतर कोणताही अनपेक्षित खर्च नाही.")}</p></div></div>
 </div>
 </div></section>
 
 <section class="sec sec-alt" id="visit" aria-labelledby="visit-h"><div class="wrap">
-<div class="sec-head"><div><p class="kicker">Visit us</p><h2 id="visit-h">Walk in at Worli</h2></div>${statusPill()}</div>
+<div class="sec-head"><div><p class="kicker">${T("Visit us", "भेट द्या")}</p><h2 id="visit-h">${T("Walk in at Worli", "वरळीतील केंद्रावर थेट या")}</h2></div>${statusPill()}</div>
 <div class="visit">
-<div class="panel"><h3>${ic("pin")}Address</h3><address>${esc(site.address.line1)},<br>${esc(site.address.line2)},<br>${esc(site.address.locality)}, ${esc(site.address.city)} ${esc(site.address.postalCode)}</address>
+<div class="panel"><h3>${ic("pin")}${T("Address", "पत्ता")}</h3><address>${addrHtml()}</address>
 ${branchHtml()}
-<h3>${ic("clock")}Opening hours</h3>${hoursTable()}
-<div class="btn-row mt-s"><a class="btn btn-primary btn-sm" href="${tel}">${ic("phone")}Call</a><a class="btn btn-wa btn-sm" href="${waGeneral}" ${ext}>${ic("chat")}WhatsApp</a></div></div>
+<h3>${ic("clock")}${T("Opening hours", "कामकाजाच्या वेळा")}</h3>${hoursTable()}
+<div class="btn-row mt-s"><a class="btn btn-primary btn-sm" href="${tel}">${ic("phone")}${T("Call", "कॉल करा")}</a><a class="btn btn-wa btn-sm" href="${waGeneral}" ${ext}>${ic("chat")}WhatsApp</a></div></div>
 ${mapBox()}
 </div>
 </div></section>
 
 <section class="sec" id="faq" aria-labelledby="faq-h"><div class="wrap">
-<div class="sec-head"><div><p class="kicker">Questions</p><h2 id="faq-h">Before you visit</h2></div></div>
+<div class="sec-head"><div><p class="kicker">${T("Questions", "प्रश्न")}</p><h2 id="faq-h">${T("Before you visit", "येण्यापूर्वी")}</h2></div></div>
 ${faqHtml}
 <div class="mt">${disclaimer}</div>
 </div></section>`,
@@ -484,14 +572,14 @@ ${faqHtml}
 
 // Services directory
 emit("/services", "services.html", {
-  title: "All Services: Certificates, Licences & Legal | Tuljabhavani",
-  description: `All ${services.length} services at our Worli centre: caste, income, domicile and EWS certificates, Gumasta, Udyam, PAN, passport, notary and rent agreements.`,
-  schema: [crumbs([["Home", "/"], ["Services", "/services"]]), { "@context": "https://schema.org", "@type": "ItemList", itemListElement: services.map((s, i) => ({ "@type": "ListItem", position: i + 1, url: abs(svcUrl(s)), name: s.name })) }],
+  title: T("All Services: Certificates, Licences & Legal | Tuljabhavani", "सर्व सेवा: प्रमाणपत्रे, परवाने व कायदेशीर | तुळजाभवानी"),
+  description: T(`All ${services.length} services at our Worli centre: caste, income, domicile and EWS certificates, Gumasta, Udyam, PAN, passport, notary and rent agreements.`, `आमच्या वरळी केंद्रातील सर्व ${services.length} सेवा: जात, उत्पन्न, अधिवास, EWS प्रमाणपत्रे, गुमास्ता, उद्यम, पॅन, पासपोर्ट, नोटरी आणि भाडेकरार.`),
+  schema: [crumbsLd([[HOME, "/"], [T("Services", "सेवा"), "/services"]]), { "@context": "https://schema.org", "@type": "ItemList", itemListElement: services.map((s, i) => ({ "@type": "ListItem", position: i + 1, url: abs(svcUrl(s)), name: sName(s) })) }],
   body: `
 <section class="phead"><div class="wrap">
-<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li aria-current="page">Services</li></ol></nav>
-<h1>All services</h1>
-<p class="lede">Search, or pick a category, then open a service to see its document checklist.</p>
+${crumbsNav([[HOME, "/"], [T("Services", "सेवा")]])}
+<h1>${T("All services", "सर्व सेवा")}</h1>
+<p class="lede">${T("Search, or pick a category, then open a service to see its document checklist.", "शोधा किंवा प्रकार निवडा, मग सेवा उघडून तिच्या कागदपत्रांची यादी पाहा.")}</p>
 </div></section>
 <section class="sec pt-xs"><div class="wrap">${desk({ search: true, level: 2 })}</div></section>`,
 });
@@ -504,72 +592,90 @@ const board = (cur, where) => {
   const pause = '<svg class="ico" data-i="pause" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>';
   const play = '<svg class="ico" data-i="play" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5.5v13L18.5 12z"/></svg>';
   return `<section class="tick tick-${where}" data-tick aria-labelledby="tick-h-${where}">
-<div class="tick-head"><h2 id="tick-h-${where}">${ic("list")}All ${services.length} services</h2><button class="tick-play" type="button" data-tick-play hidden>${pause}${play}<span data-tick-t>Pause</span><span class="sr"> the scrolling list</span></button></div>
-<div class="tick-view"><ul class="tick-list">${services.map((r) => `<li><a href="${svcUrl(r)}"${r.slug === cur.slug ? ' aria-current="page"' : ""}>${ic(CAT_ICON[r.category] || "doc")}<span class="tick-t">${esc(r.name)}<small lang="mr">${esc(r.nameMr)}</small></span>${r.slug === cur.slug ? '<span class="tick-here" aria-hidden="true">This page</span>' : ""}</a></li>`).join("")}</ul></div>
-<a class="tick-all" href="/services">See all services as a list${ic("arrow")}</a>
+<div class="tick-head"><h2 id="tick-h-${where}">${ic("list")}${T(`All ${services.length} services`, `सर्व ${services.length} सेवा`)}</h2><button class="tick-play" type="button" data-tick-play hidden>${pause}${play}<span data-tick-t>${T("Pause", "थांबवा")}</span><span class="sr">${T(" the scrolling list", " (सरकणारी यादी)")}</span></button></div>
+<div class="tick-view"><ul class="tick-list">${services.map((r) => `<li><a href="${svcUrl(r)}"${r.slug === cur.slug ? ' aria-current="page"' : ""}>${ic(CAT_ICON[r.category] || "doc")}<span class="tick-t">${esc(sName(r))}<small lang="${other()}">${esc(sAlt(r))}</small></span>${r.slug === cur.slug ? `<span class="tick-here" aria-hidden="true">${T("This page", "हे पान")}</span>` : ""}</a></li>`).join("")}</ul></div>
+<a class="tick-all" href="${P("/services")}">${T("See all services as a list", "सर्व सेवा यादीत पाहा")}${ic("arrow")}</a>
 </section>`;
 };
 
 // Service pages
 for (const s of services) {
   const cat = site.categories[s.category];
-  const waSvc = wa(`Hello ${site.name}, I need help with ${s.name}. Please tell me the documents and fee.`);
-  let title = `${s.name} in Worli, Mumbai – Documents & Help | Tuljabhavani`;
-  if (title.length > 65) title = `${s.name.replace(/\s*\(.*\)/, "")} in Mumbai – Documents & Help | Tuljabhavani`;
-  if (title.length > 65) title = `${s.name.replace(/\s*\(.*\)/, "")} in Mumbai | Tuljabhavani`;
-  let description = `${s.summary} Document checklist and help at our Worli centre. Call or WhatsApp ${site.phoneDisplay}.`;
-  if (description.length > 160) description = `${s.summary} Checklist and help in Worli. Call ${site.phoneDisplay}.`;
-  const sections = s.sections.map((sec) => `<h2>${esc(sec.heading.replace(/^Eligibility Criteria$/, "Who can apply"))}</h2>${sec.items.length ? `<ul>${sec.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}${sec.paragraphs.filter((p) => !/^(visit us today|start your)/i.test(p)).map((p) => `<p>${esc(p)}</p>`).join("")}`).join("");
-  emit(svcUrl(s), `services/${s.slug}.html`, {
+  const name = sName(s), short = name.replace(/\s*\(.*\)/, ""), summary = sText(s, "summary"), documents = sText(s, "documents");
+  const waSvc = waAbout(s);
+  let title, description;
+  if (isMr()) {
+    title = `${name}: कागदपत्रे व मदत, वरळी | तुळजाभवानी`;
+    if (title.length > 65) title = `${short}, वरळी, मुंबई | तुळजाभवानी`;
+    if (title.length > 65) title = `${short} | तुळजाभवानी`;
+    description = `${summary} वरळी केंद्रात कागदपत्रांची यादी व मदत. कॉल/WhatsApp: ${site.phoneDisplay}.`;
+    if (description.length > 160) description = `${summary} कॉल/WhatsApp: ${site.phoneDisplay}.`;
+  } else {
+    title = `${s.name} in Worli, Mumbai – Documents & Help | Tuljabhavani`;
+    if (title.length > 65) title = `${short} in Mumbai – Documents & Help | Tuljabhavani`;
+    if (title.length > 65) title = `${short} in Mumbai | Tuljabhavani`;
+    description = `${s.summary} Document checklist and help at our Worli centre. Call or WhatsApp ${site.phoneDisplay}.`;
+    if (description.length > 160) description = `${s.summary} Checklist and help in Worli. Call ${site.phoneDisplay}.`;
+  }
+  // Sections: the Marathi lines up with the English entry for entry; the English decides which closing paragraphs to drop
+  const secMr = (isMr() && servicesMr[s.slug]?.sections) || [];
+  const sections = s.sections.map((sec, i) => {
+    const m = secMr[i] || sec;
+    const heading = secMr[i] ? m.heading : sec.heading.replace(/^Eligibility Criteria$/, "Who can apply");
+    const paras = sec.paragraphs.map((p, j) => [p, m.paragraphs?.[j] ?? p]).filter(([p]) => !/^(visit us today|start your)/i.test(p)).map(([, q]) => `<p>${esc(q)}</p>`).join("");
+    return `<h2>${esc(heading)}</h2>${m.items.length ? `<ul>${m.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${paras}`;
+  }).join("");
+  const nDocs = T(`${s.documents.length} items`, `एकूण ${s.documents.length}`);
+  emit(svcPath(s), `services/${s.slug}.html`, {
     title, description, ogType: "article", waHref: waSvc,
     schema: [
-      crumbs([["Home", "/"], ["Services", "/services"], [s.name, svcUrl(s)]]),
-      { "@context": "https://schema.org", "@type": "Service", name: s.name, alternateName: s.nameMr, description: s.summary, serviceType: s.name, url: abs(svcUrl(s)), provider: { "@id": BIZ_ID }, areaServed: { "@type": "City", name: "Mumbai" }, category: cat.name },
+      crumbsLd([[HOME, "/"], [T("Services", "सेवा"), "/services"], [name, svcPath(s)]]),
+      { "@context": "https://schema.org", "@type": "Service", name, alternateName: sAlt(s), description: summary, serviceType: s.name, url: abs(svcUrl(s)), inLanguage: LANGS[LANG].html, provider: { "@id": BIZ_ID }, areaServed: { "@type": "City", name: "Mumbai" }, category: T(cat.name, cat.nameMr) },
     ],
     body: `
 <section class="phead"><div class="wrap phead-in">
 <div class="phead-main">
-<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/services">Services</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
-<h1>${esc(s.name)}</h1>
-<span class="mr" lang="mr">${esc(s.nameMr)}</span>
-<p class="lede">${esc(s.summary)}</p>
-<div class="btn-row"><a class="btn btn-wa" href="${waSvc}" ${ext}>${ic("chat")}Ask about this on WhatsApp</a><a class="btn btn-ghost" href="${tel}">${ic("phone")}Call ${esc(site.phoneDisplay)}</a></div>
+${crumbsNav([[HOME, "/"], [T("Services", "सेवा"), "/services"], [name]])}
+<h1>${esc(name)}</h1>
+<span class="mr" lang="${other()}">${esc(sAlt(s))}</span>
+<p class="lede">${esc(summary)}</p>
+<div class="btn-row"><a class="btn btn-wa" href="${waSvc}" ${ext}>${ic("chat")}${T("Ask about this on WhatsApp", "याबद्दल WhatsApp वर विचारा")}</a><a class="btn btn-ghost" href="${tel}">${ic("phone")}${callTxt}</a></div>
 </div>
 ${board(s, "top")}
 </div></section>
 <div class="wrap detail">
 <article class="prose">
-<form class="checklist" data-checklist data-slug="${s.slug}" data-name="${esc(s.name)}" aria-labelledby="docs-h">
-<div class="checklist-head"><h2 id="docs-h">Documents you need</h2><span class="note">${s.documents.length} items</span></div>
+<form class="checklist" data-checklist data-slug="${s.slug}" data-name="${esc(name)}" aria-labelledby="docs-h">
+<div class="checklist-head"><h2 id="docs-h">${T("Documents you need", "लागणारी कागदपत्रे")}</h2><span class="note">${nDocs}</span></div>
 <div class="progress" data-js hidden aria-hidden="true"><i></i></div>
 <p class="progress-label" data-js hidden aria-live="polite"></p>
-<ul class="docs">${s.documents.map((d, i) => `<li><label><input type="checkbox" name="d${i}"><span>${esc(d)}</span></label></li>`).join("")}</ul>
-<div class="btn-row no-print" data-js hidden><button class="btn btn-wa btn-sm" type="button" data-share>${ic("share")}Share list on WhatsApp</button><button class="btn btn-ghost btn-sm" type="button" data-print>${ic("print")}Print</button><button class="btn btn-ghost btn-sm" type="button" data-reset>Clear ticks</button></div>
-<p class="note mt-s mb-0">${s.documentsNeedReview ? "Requirements differ by category and purpose. " : ""}Rules change from time to time. We confirm the final list for your case before you start collecting papers. Your ticks are saved only on this device.</p>
+<ul class="docs">${documents.map((d, i) => `<li><label><input type="checkbox" name="d${i}"><span>${esc(d)}</span></label></li>`).join("")}</ul>
+<div class="btn-row no-print" data-js hidden><button class="btn btn-wa btn-sm" type="button" data-share>${ic("share")}${T("Share list on WhatsApp", "यादी WhatsApp वर पाठवा")}</button><button class="btn btn-ghost btn-sm" type="button" data-print>${ic("print")}${T("Print", "प्रिंट करा")}</button><button class="btn btn-ghost btn-sm" type="button" data-reset>${T("Clear ticks", "खुणा काढा")}</button></div>
+<p class="note mt-s mb-0">${s.documentsNeedReview ? T("Requirements differ by category and purpose. ", "प्रवर्ग आणि उद्देशानुसार लागणारी कागदपत्रे बदलतात. ") : ""}${T("Rules change from time to time. We confirm the final list for your case before you start collecting papers. Your ticks are saved only on this device.", "नियम वेळोवेळी बदलतात. तुम्ही कागद जमवायला सुरुवात करण्यापूर्वी तुमच्या कामासाठीची अंतिम यादी आम्ही निश्चित करून देतो. तुमच्या खुणा फक्त याच डिव्हाइसवर जतन होतात.")}</p>
 </form>
 <section class="request no-print" id="request" aria-labelledby="request-h">
-<h2 id="request-h">Fill Out Your Service Request Form</h2>
-<span class="mr" lang="mr">सेवा विनंती फॉर्म भरा</span>
+<h2 id="request-h">${T("Fill Out Your Service Request Form", "सेवा विनंती फॉर्म भरा")}</h2>
+<span class="mr" lang="${other()}">${T("सेवा विनंती फॉर्म भरा", "Fill Out Your Service Request Form")}</span>
 <p class="note">${formIntro}</p>
 ${enquiryForm(s.name)}
 </section>
-<h2>About this service</h2>
-${s.intro.map((p) => `<p>${esc(p)}</p>`).join("")}
+<h2>${T("About this service", "या सेवेविषयी")}</h2>
+${sText(s, "intro").map((p) => `<p>${esc(p)}</p>`).join("")}
 ${sections}
-<h2>How it works</h2>
+<h2>${T("How it works", "प्रक्रिया")}</h2>
 <ol>${steps.map(([h, p]) => `<li><strong>${h}.</strong> ${p}</li>`).join("")}</ol>
 ${disclaimer}
 </article>
-<aside class="aside" aria-label="Contact and visit details">
-<div class="cta-card"><h2>Need help with ${esc(s.name.replace(/\s*\(.*\)/, ""))}?</h2><p>Send us a message with what you have. We will tell you what is missing and what it costs.</p>
-<div class="btn-row"><a class="btn btn-wa" href="${waSvc}" ${ext}>${ic("chat")}WhatsApp us</a><a class="btn btn-ghost" href="${tel}">${ic("phone")}Call ${esc(site.phoneDisplay)}</a></div></div>
+<aside class="aside" aria-label="${T("Contact and visit details", "संपर्क व भेटीची माहिती")}">
+<div class="cta-card"><h2>${T(`Need help with ${esc(short)}?`, "या सेवेसाठी मदत हवी आहे?")}</h2><p>${T("Send us a message with what you have. We will tell you what is missing and what it costs.", "तुमच्याकडे कोणती कागदपत्रे आहेत ते आम्हाला मेसेज करा. काय कमी आहे आणि खर्च किती येईल ते आम्ही सांगू.")}</p>
+<div class="btn-row"><a class="btn btn-wa" href="${waSvc}" ${ext}>${ic("chat")}${T("WhatsApp us", "WhatsApp करा")}</a><a class="btn btn-ghost" href="${tel}">${ic("phone")}${callTxt}</a></div></div>
 <div class="facts">
-<div class="fact"><span>Documents</span><b>${s.documents.length} items</b></div>
-<div class="fact"><span>Fee</span><b>${s.fee != null ? `₹${Number(s.fee).toLocaleString("en-IN")}+` : "Ask us"}</b></div>
-<div class="fact"><span>Time</span><b>${s.processingTime ? esc(s.processingTime) : "Varies"}</b></div>
-<div class="fact"><span>Where</span><b>Worli centre</b></div>
+<div class="fact"><span>${T("Documents", "कागदपत्रे")}</span><b>${nDocs}</b></div>
+<div class="fact"><span>${T("Fee", "शुल्क")}</span><b>${s.fee != null ? `₹${Number(s.fee).toLocaleString("en-IN")}+` : T("Ask us", "विचारा")}</b></div>
+<div class="fact"><span>${T("Time", "वेळ")}</span><b>${s.processingTime ? esc(sText(s, "processingTime")) : T("Varies", "बदलते")}</b></div>
+<div class="fact"><span>${T("Where", "कुठे")}</span><b>${T("Worli centre", "वरळी केंद्र")}</b></div>
 </div>
-<div class="panel"><h3>${ic("pin")}Visit us</h3><address>${esc(site.address.line1)}, ${esc(site.address.line2)}, ${esc(site.address.locality)} ${esc(site.address.postalCode)}</address>${statusPill()}<p><a href="${directions}" ${ext}>Get directions</a></p></div>
+<div class="panel"><h3>${ic("pin")}${T("Visit us", "भेट द्या")}</h3><address>${esc(A.line1)}, ${esc(A.line2)}, ${esc(A.locality)} ${esc(A.postalCode)}</address>${statusPill()}<p><a href="${directions}" ${ext}>${T("Get directions", "मार्ग पाहा")}</a></p></div>
 </aside>
 ${board(s, "end")}
 </div>`,
@@ -578,57 +684,62 @@ ${board(s, "end")}
 
 // About
 emit("/about", "about.html", {
-  title: `About Us: Seva Kendra in Worli since ${site.since} | Tuljabhavani`,
-  description: `${site.name} has helped people in Worli and nearby areas with government certificates, licences and legal documents since ${site.since}. Learn how we work.`,
-  schema: [crumbs([["Home", "/"], ["About", "/about"]]), business],
+  title: T(`About Us: Seva Kendra in Worli since ${site.since} | Tuljabhavani`, `आमच्याविषयी: ${site.since} पासून वरळीतील सेवा केंद्र | तुळजाभवानी`),
+  description: T(`${site.name} has helped people in Worli and nearby areas with government certificates, licences and legal documents since ${site.since}. Learn how we work.`, `${site.nameMr} ${site.since} पासून वरळी व परिसरातील लोकांना सरकारी प्रमाणपत्रे, परवाने आणि कायदेशीर कागदपत्रांसाठी मदत करते.`),
+  schema: [crumbsLd([[HOME, "/"], [T("About", "आमच्याविषयी"), "/about"]]), business],
   body: `
 <section class="phead"><div class="wrap">
-<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li aria-current="page">About</li></ol></nav>
-<h1>About ${esc(site.name)}</h1>
-<p class="lede">A neighbourhood document and government-services centre in Worli, helping families, students, pensioners and small businesses since ${site.since}.</p>
+${crumbsNav([[HOME, "/"], [T("About", "आमच्याविषयी")]])}
+<h1>${T(`About ${esc(site.name)}`, `${esc(site.nameMr)}विषयी`)}</h1>
+<p class="lede">${T(`A neighbourhood document and government-services centre in Worli, helping families, students, pensioners and small businesses since ${site.since}.`, `वरळीतील तुमच्या परिसरातील कागदपत्र व सरकारी सेवा केंद्र. ${site.since} पासून आम्ही कुटुंबे, विद्यार्थी, निवृत्तिवेतनधारक आणि लहान व्यावसायिकांना मदत करत आहोत.`)}</p>
 </div></section>
 ${statsBand()}
 <section class="sec pt-s"><div class="wrap detail">
 <article class="prose">
-${site.banners?.about && bannerMeta[site.banners.about.name] ? `<figure class="figure">${bannerImg(site.banners.about, { sizes: "(min-width: 960px) 700px, calc(100vw - 32px)" })}<figcaption>${esc(site.banners.about.caption || "")}</figcaption></figure>` : ""}
-<h2>What we do</h2>
-<p>Government paperwork takes time, and small mistakes send applications back. We help you get it right the first time: we tell you exactly which documents you need, check them before filing, submit the application on the official portal, and follow it up until your certificate or licence is issued.</p>
-<p>For ${years} years we have helped people from Worli, Lower Parel, Prabhadevi, Parel and Dadar with:</p>
-<ul>${Object.entries(site.categories).map(([k, c]) => `<li><strong>${esc(c.name)}</strong>: ${services.filter((s) => s.category === k).slice(0, 4).map((s) => `<a href="${svcUrl(s)}">${esc(s.name)}</a>`).join(", ")}${services.filter((s) => s.category === k).length > 4 ? " and more" : ""}</li>`).join("")}</ul>
-<h2>How we work</h2>
-<ul><li><strong>Clear cost.</strong> You know the government fee and our service charge before we begin.</li><li><strong>Checked documents.</strong> Every paper is checked before filing.</li><li><strong>Your language.</strong> Marathi, Hindi or English.</li><li><strong>Your data stays private.</strong> Documents are used only for your application.</li></ul>
-<h2>Who we are not</h2>
+${site.banners?.about && bannerMeta[site.banners.about.name] ? `<figure class="figure">${bannerImg(site.banners.about, { sizes: "(min-width: 960px) 700px, calc(100vw - 32px)" })}<figcaption>${esc(T(site.banners.about.caption || "", site.banners.about.captionMr || site.banners.about.caption || ""))}</figcaption></figure>` : ""}
+<h2>${T("What we do", "आम्ही काय करतो")}</h2>
+<p>${T("Government paperwork takes time, and small mistakes send applications back. We help you get it right the first time: we tell you exactly which documents you need, check them before filing, submit the application on the official portal, and follow it up until your certificate or licence is issued.", "सरकारी कागदपत्रांच्या कामाला वेळ लागतो, आणि छोट्या चुकांमुळे अर्ज परत येतात. पहिल्याच प्रयत्नात काम बरोबर व्हावे यासाठी आम्ही मदत करतो: नेमकी कोणती कागदपत्रे लागतील ते सांगतो, दाखल करण्यापूर्वी ती तपासतो, अधिकृत पोर्टलवर अर्ज सादर करतो आणि तुमचे प्रमाणपत्र किंवा परवाना मिळेपर्यंत पाठपुरावा करतो.")}</p>
+<p>${T(`Since ${site.since} we have helped people from Worli, Lower Parel, Prabhadevi, Parel and Dadar with:`, `${site.since} पासून आम्ही वरळी, लोअर परळ, प्रभादेवी, परळ आणि दादर येथील लोकांना या कामांत मदत करत आहोत:`)}</p>
+<ul>${Object.entries(site.categories).map(([k, c]) => `<li><strong>${esc(T(c.name, c.nameMr))}</strong>: ${services.filter((s) => s.category === k).slice(0, 4).map((s) => `<a href="${svcUrl(s)}">${esc(sName(s))}</a>`).join(", ")}${services.filter((s) => s.category === k).length > 4 ? T(" and more", " आणि इतर") : ""}</li>`).join("")}</ul>
+<h2>${T("How we work", "आमची कार्यपद्धती")}</h2>
+<ul>${T(
+  "<li><strong>Clear cost.</strong> You know the government fee and our service charge before we begin.</li><li><strong>Checked documents.</strong> Every paper is checked before filing.</li><li><strong>Your language.</strong> Marathi, Hindi or English.</li><li><strong>Your data stays private.</strong> Documents are used only for your application.</li>",
+  "<li><strong>स्पष्ट खर्च.</strong> काम सुरू करण्यापूर्वीच तुम्हाला सरकारी शुल्क आणि आमचे सेवा शुल्क कळते.</li><li><strong>तपासलेली कागदपत्रे.</strong> दाखल करण्यापूर्वी प्रत्येक कागद तपासला जातो.</li><li><strong>तुमची भाषा.</strong> मराठी, हिंदी किंवा इंग्रजी.</li><li><strong>तुमची माहिती गोपनीय.</strong> कागदपत्रे फक्त तुमच्या अर्जासाठीच वापरली जातात.</li>",
+)}</ul>
+<h2>${T("Who we are not", "आम्ही कोण नाही")}</h2>
 ${disclaimer}
-<h2>How it works</h2>
+<h2>${T("How it works", "प्रक्रिया")}</h2>
 ${stepsHtml}
 </article>
-<aside class="aside"><div class="cta-card"><h2>Talk to us</h2><p>Not sure what you need? Tell us your situation and we will guide you.</p><div class="btn-row"><a class="btn btn-wa" href="${waGeneral}" ${ext}>${ic("chat")}WhatsApp us</a><a class="btn btn-ghost" href="${tel}">${ic("phone")}Call ${esc(site.phoneDisplay)}</a></div></div>
-<div class="panel"><h3>${ic("clock")}Opening hours</h3>${hoursTable()}</div></aside>
+<aside class="aside"><div class="cta-card"><h2>${T("Talk to us", "आमच्याशी बोला")}</h2><p>${T("Not sure what you need? Tell us your situation and we will guide you.", "नेमके काय हवे हे माहीत नाही? तुमची परिस्थिती सांगा, आम्ही मार्गदर्शन करू.")}</p><div class="btn-row"><a class="btn btn-wa" href="${waGeneral}" ${ext}>${ic("chat")}${T("WhatsApp us", "WhatsApp करा")}</a><a class="btn btn-ghost" href="${tel}">${ic("phone")}${callTxt}</a></div></div>
+<div class="panel"><h3>${ic("clock")}${T("Opening hours", "कामकाजाच्या वेळा")}</h3>${hoursTable()}</div></aside>
 </div></section>`,
 });
 
 // Contact
 emit("/contact", "contact.html", {
-  title: "Contact & Directions, Worli, Mumbai 400018 | Tuljabhavani",
-  description: `Call or WhatsApp ${site.phoneDisplay}, or visit us at Parel Shivneri CHS, Kasturba Gandhi Nagar, Worli, Mumbai 400018. Opening hours and directions.`,
-  schema: [crumbs([["Home", "/"], ["Contact", "/contact"]]), business],
+  title: T("Contact & Directions, Worli, Mumbai 400018 | Tuljabhavani", "संपर्क व पत्ता, वरळी, मुंबई 400018 | तुळजाभवानी"),
+  description: T(`Call or WhatsApp ${site.phoneDisplay}, or visit us at Parel Shivneri CHS, Kasturba Gandhi Nagar, Worli, Mumbai 400018. Opening hours and directions.`, `${site.phoneDisplay} वर कॉल किंवा WhatsApp करा, किंवा परळ शिवनेरी सोसायटी, कस्तुरबा गांधी नगर, वरळी, मुंबई 400018 येथे भेट द्या.`),
+  schema: [crumbsLd([[HOME, "/"], [T("Contact", "संपर्क"), "/contact"]]), business],
   body: `
 <section class="phead"><div class="wrap">
-<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li aria-current="page">Contact</li></ol></nav>
-<h1>Contact us</h1>
-<p class="lede">The quickest way to reach us is WhatsApp or a phone call. You can also walk in during opening hours.</p>
+${crumbsNav([[HOME, "/"], [T("Contact", "संपर्क")]])}
+<h1>${T("Contact us", "संपर्क करा")}</h1>
+<p class="lede">${T("The quickest way to reach us is WhatsApp or a phone call. You can also walk in during opening hours.", "आमच्याशी संपर्क साधण्याचा सर्वात जलद मार्ग म्हणजे WhatsApp किंवा फोन. कामकाजाच्या वेळेत तुम्ही थेट केंद्रावरही येऊ शकता.")}</p>
 ${statusPill()}
 </div></section>
 <section class="sec pt-s"><div class="wrap">
 <div class="visit">
-<div class="panel"><h2 class="h-sm">Send an enquiry</h2><p class="note">${endpoint ? "Fill this in and press Submit. It comes straight to us, and you do not need WhatsApp." : "Fill this in and it opens WhatsApp with your message ready to send."}</p>${enquiryForm()}</div>
+<div class="panel"><h2 class="h-sm">${T("Send an enquiry", "चौकशी पाठवा")}</h2><p class="note">${endpoint
+  ? T("Fill this in and press Submit. It comes straight to us, and you do not need WhatsApp.", "हे भरा आणि ‘विनंती पाठवा’ दाबा. ती थेट आमच्याकडे येते, WhatsApp ची गरज नाही.")
+  : T("Fill this in and it opens WhatsApp with your message ready to send.", "हे भरा, मग तुमचा संदेश लिहिलेले WhatsApp उघडेल. फक्त Send दाबा.")}</p>${enquiryForm()}</div>
 <div>
-<div class="panel"><h2 class="h-sm">Reach us directly</h2>
-<div class="btn-row mb"><a class="btn btn-primary" href="${tel}">${ic("phone")}Call ${esc(site.phoneDisplay)}</a><a class="btn btn-wa" href="${waGeneral}" ${ext}>${ic("chat")}WhatsApp</a></div>
-${site.email ? `<p>Email: <a href="mailto:${esc(site.email)}">${esc(site.email)}</a></p>` : ""}
-<h3>${ic("pin")}Address</h3><address>${esc(site.name)}<br>${esc(site.address.line1)},<br>${esc(site.address.line2)},<br>${esc(site.address.locality)}, ${esc(site.address.city)} ${esc(site.address.postalCode)}</address>
+<div class="panel"><h2 class="h-sm">${T("Reach us directly", "थेट संपर्क")}</h2>
+<div class="btn-row mb"><a class="btn btn-primary" href="${tel}">${ic("phone")}${callTxt}</a><a class="btn btn-wa" href="${waGeneral}" ${ext}>${ic("chat")}WhatsApp</a></div>
+${site.email ? `<p>${T("Email", "ईमेल")}: <a href="mailto:${esc(site.email)}">${esc(site.email)}</a></p>` : ""}
+<h3>${ic("pin")}${T("Address", "पत्ता")}</h3><address>${esc(NAME)}<br>${addrHtml()}</address>
 ${branchHtml()}
-<h3>${ic("clock")}Opening hours</h3>${hoursTable()}</div>
+<h3>${ic("clock")}${T("Opening hours", "कामकाजाच्या वेळा")}</h3>${hoursTable()}</div>
 <div class="mt">${mapBox()}</div>
 </div>
 </div>
@@ -637,53 +748,60 @@ ${branchHtml()}
 
 // Feedback
 emit("/feedback", "feedback.html", {
-  title: `Feedback & Reviews | ${site.name}, Worli`,
-  description: `Tell us how we did. Leave a Google review for ${site.name} in Worli or send your feedback and suggestions to us directly on WhatsApp.`,
-  schema: [crumbs([["Home", "/"], ["Feedback", "/feedback"]])],
+  title: T(`Feedback & Reviews | ${site.name}, Worli`, `अभिप्राय व रिव्ह्यू | ${site.nameMr}, वरळी`),
+  description: T(`Tell us how we did. Leave a Google review for ${site.name} in Worli or send your feedback and suggestions to us directly on WhatsApp.`, `आमचे काम कसे वाटले ते सांगा. ${site.nameMr}साठी Google रिव्ह्यू लिहा किंवा तुमचा अभिप्राय व सूचना थेट WhatsApp वर पाठवा.`),
+  schema: [crumbsLd([[HOME, "/"], [T("Feedback", "अभिप्राय"), "/feedback"]])],
   body: `
 <section class="phead"><div class="wrap">
-<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li aria-current="page">Feedback</li></ol></nav>
-<h1>Share your feedback</h1>
-<p class="lede">Your review helps neighbours find a centre they can trust, and your suggestions help us improve.</p>
+${crumbsNav([[HOME, "/"], [T("Feedback", "अभिप्राय")]])}
+<h1>${T("Share your feedback", "तुमचा अभिप्राय कळवा")}</h1>
+<p class="lede">${T("Your review helps neighbours find a centre they can trust, and your suggestions help us improve.", "तुमच्या रिव्ह्यूमुळे शेजाऱ्यांना विश्वासार्ह केंद्र शोधायला मदत होते, आणि तुमच्या सूचनांमुळे आम्हाला सुधारणा करता येते.")}</p>
 </div></section>
 <section class="sec pt-s"><div class="wrap visit">
-<div class="panel"><h2 class="h-sm">${ic("star")} Review us on Google</h2><p>Had a good experience? A short Google review takes a minute and means a lot to a small business.</p><a class="btn btn-primary" href="${esc(reviewUrl)}" ${ext}>Write a Google review</a></div>
-<div class="panel"><h2 class="h-sm">${ic("chat")} Tell us privately</h2><p>Something we could do better? Message the owner directly.</p><a class="btn btn-wa" href="${wa(`Feedback for ${site.name}: `)}" ${ext}>${ic("chat")}Send feedback on WhatsApp</a></div>
+<div class="panel"><h2 class="h-sm">${ic("star")} ${T("Review us on Google", "Google वर रिव्ह्यू द्या")}</h2><p>${T("Had a good experience? A short Google review takes a minute and means a lot to a small business.", "चांगला अनुभव आला? छोटा Google रिव्ह्यू लिहायला एक मिनिट लागतो, आणि लहान व्यवसायासाठी त्याचे मोल खूप असते.")}</p><a class="btn btn-primary" href="${esc(reviewUrl)}" ${ext}>${T("Write a Google review", "Google रिव्ह्यू लिहा")}</a></div>
+<div class="panel"><h2 class="h-sm">${ic("chat")} ${T("Tell us privately", "थेट आम्हाला सांगा")}</h2><p>${T("Something we could do better? Message the owner directly.", "आम्ही काही अधिक चांगले करू शकतो का? थेट मालकांना मेसेज करा.")}</p><a class="btn btn-wa" href="${wa(T(`Feedback for ${site.name}: `, `${site.nameMr}साठी अभिप्राय: `))}" ${ext}>${ic("chat")}${T("Send feedback on WhatsApp", "WhatsApp वर अभिप्राय पाठवा")}</a></div>
 </div></section>`,
 });
 
 // Privacy
 emit("/privacy-policy", "privacy-policy.html", {
-  title: `Privacy Policy | ${site.name}`,
-  description: `How ${site.name} handles your personal information and documents, in line with India's Digital Personal Data Protection Act, 2023.`,
-  schema: [crumbs([["Home", "/"], ["Privacy policy", "/privacy-policy"]])],
+  title: T(`Privacy Policy | ${site.name}`, `गोपनीयता धोरण | ${site.nameMr}`),
+  description: T(`How ${site.name} handles your personal information and documents, in line with India's Digital Personal Data Protection Act, 2023.`, `${site.nameMr} तुमची वैयक्तिक माहिती आणि कागदपत्रे कशी हाताळते, डिजिटल वैयक्तिक डेटा संरक्षण कायदा, 2023 नुसार.`),
+  schema: [crumbsLd([[HOME, "/"], [T("Privacy policy", "गोपनीयता धोरण"), "/privacy-policy"]])],
   body: `
 <section class="phead"><div class="wrap">
-<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li aria-current="page">Privacy policy</li></ol></nav>
-<h1>Privacy policy</h1><p class="note">Last updated ${BUILD_DATE}</p>
+${crumbsNav([[HOME, "/"], [T("Privacy policy", "गोपनीयता धोरण")]])}
+<h1>${T("Privacy policy", "गोपनीयता धोरण")}</h1><p class="note">${T(`Last updated ${BUILD_DATE}`, `शेवटचा बदल: ${BUILD_DATE}`)}</p>
 </div></section>
 <section class="sec pt-xs"><div class="wrap"><article class="prose maxw">
-<h2>This website</h2>
-<p>This website does not use cookies, advertising trackers or analytics that identify you. ${endpoint ? "When you submit the enquiry or service request form, your name, contact number, chosen service and message are sent to us: they are saved in our own Google Sheet (Google) and delivered to the owner's WhatsApp through a WhatsApp messaging service. We use them only to contact you about your request." : "The enquiry and service request forms do not send anything to our server: they open WhatsApp (or, if you choose, your SMS app) on your phone with your message filled in, and you choose whether to send it."} Document checklist ticks are saved only in your own browser.</p>
-<h2>Information you give us</h2>
-<p>When you contact us or apply for a service, we collect only what the application needs, such as your name, mobile number, address and the documents the government department requires. We use this information only to prepare, file and follow up your application, and to contact you about it.</p>
-<h2>Sharing</h2>
-<p>We share your information only with the government department or official portal that handles your application, or where the law requires it. We do not sell or rent your data.</p>
-<h2>Storage and retention</h2>
-<p>We keep copies of your documents only for as long as your application needs them, and delete them afterwards unless the law requires us to keep them.</p>
-<h2>Your rights</h2>
-<p>Under the Digital Personal Data Protection Act, 2023, you can ask us what personal data we hold about you, ask us to correct it, or ask us to delete it once your application is complete. Contact us on ${esc(site.phoneDisplay)} or visit the centre.</p>
-<h2>Contact</h2>
-<p>${esc(site.name)}, ${esc(addrLine)}. Phone and WhatsApp: <a href="${tel}">${esc(site.phoneDisplay)}</a>${site.email ? `, email: <a href="mailto:${esc(site.email)}">${esc(site.email)}</a>` : ""}.</p>
+${isMr() ? `<p class="note">हा इंग्रजी धोरणाचा मराठी अनुवाद आहे. दोघांमध्ये फरक आढळल्यास <a href="/privacy-policy" lang="en" hreflang="en-IN">इंग्रजी आवृत्ती</a> ग्राह्य धरली जाईल.</p>` : ""}
+<h2>${T("This website", "ही वेबसाइट")}</h2>
+<p>${T(
+  `This website does not use cookies, advertising trackers or analytics that identify you. ${endpoint ? "When you submit the enquiry or service request form, your name, contact number, chosen service and message are sent to us: they are saved in our own Google Sheet (Google) and delivered to the owner's WhatsApp through a WhatsApp messaging service. We use them only to contact you about your request." : "The enquiry and service request forms do not send anything to our server: they open WhatsApp (or, if you choose, your SMS app) on your phone with your message filled in, and you choose whether to send it."} Document checklist ticks are saved only in your own browser.`,
+  `ही वेबसाइट कुकीज, जाहिरातींचे ट्रॅकर किंवा तुमची ओळख पटवणारे ॲनालिटिक्स वापरत नाही. ${endpoint ? "चौकशी किंवा सेवा विनंती फॉर्म पाठवल्यावर तुमचे नाव, संपर्क क्रमांक, निवडलेली सेवा आणि संदेश आमच्याकडे पाठवले जातात: ते आमच्या स्वतःच्या Google Sheet (Google) मध्ये जतन होतात आणि WhatsApp मेसेजिंग सेवेमार्फत मालकांच्या WhatsApp वर पोहोचवले जातात. आम्ही ते फक्त तुमच्या विनंतीबाबत तुमच्याशी संपर्क साधण्यासाठी वापरतो." : "चौकशी आणि सेवा विनंती फॉर्म आमच्या सर्व्हरला काहीही पाठवत नाहीत: ते तुमच्या फोनवर तुमचा संदेश भरलेले WhatsApp (किंवा तुम्ही निवडल्यास SMS ॲप) उघडतात, आणि तो पाठवायचा की नाही हे तुम्ही ठरवता."} कागदपत्र यादीतील खुणा फक्त तुमच्याच ब्राउझरमध्ये जतन होतात.`,
+)}</p>
+<h2>${T("Information you give us", "तुम्ही दिलेली माहिती")}</h2>
+<p>${T("When you contact us or apply for a service, we collect only what the application needs, such as your name, mobile number, address and the documents the government department requires. We use this information only to prepare, file and follow up your application, and to contact you about it.", "तुम्ही आमच्याशी संपर्क साधता किंवा एखाद्या सेवेसाठी अर्ज करता तेव्हा आम्ही फक्त अर्जासाठी आवश्यक तेवढीच माहिती घेतो, जसे तुमचे नाव, मोबाइल क्रमांक, पत्ता आणि सरकारी विभागाला लागणारी कागदपत्रे. ही माहिती आम्ही फक्त तुमचा अर्ज तयार करणे, दाखल करणे, त्याचा पाठपुरावा करणे आणि त्याबाबत तुमच्याशी संपर्क साधणे यासाठीच वापरतो.")}</p>
+<h2>${T("Sharing", "माहिती कोणाला दिली जाते")}</h2>
+<p>${T("We share your information only with the government department or official portal that handles your application, or where the law requires it. We do not sell or rent your data.", "तुमची माहिती आम्ही फक्त तुमचा अर्ज हाताळणाऱ्या सरकारी विभागाला किंवा अधिकृत पोर्टलला देतो, किंवा कायद्याने आवश्यक असेल तेव्हा. आम्ही तुमची माहिती विकत नाही किंवा भाड्याने देत नाही.")}</p>
+<h2>${T("Storage and retention", "साठवण आणि कालावधी")}</h2>
+<p>${T("We keep copies of your documents only for as long as your application needs them, and delete them afterwards unless the law requires us to keep them.", "तुमच्या कागदपत्रांच्या प्रती आम्ही फक्त तुमच्या अर्जासाठी आवश्यक असेपर्यंतच ठेवतो, आणि कायद्याने ठेवणे आवश्यक नसल्यास नंतर हटवतो.")}</p>
+<h2>${T("Your rights", "तुमचे हक्क")}</h2>
+<p>${T(`Under the Digital Personal Data Protection Act, 2023, you can ask us what personal data we hold about you, ask us to correct it, or ask us to delete it once your application is complete. Contact us on ${esc(site.phoneDisplay)} or visit the centre.`, `डिजिटल वैयक्तिक डेटा संरक्षण कायदा, 2023 अंतर्गत, आमच्याकडे तुमची कोणती वैयक्तिक माहिती आहे हे तुम्ही विचारू शकता, ती दुरुस्त करायला सांगू शकता, किंवा तुमचा अर्ज पूर्ण झाल्यावर ती हटवायला सांगू शकता. त्यासाठी ${esc(site.phoneDisplay)} वर संपर्क करा किंवा केंद्रावर या.`)}</p>
+<h2>${T("Contact", "संपर्क")}</h2>
+<p>${esc(NAME)}, ${addrHtml(", ")}. ${T("Phone and WhatsApp", "फोन व WhatsApp")}: <a href="${tel}">${esc(site.phoneDisplay)}</a>${site.email ? `, ${T("email", "ईमेल")}: <a href="mailto:${esc(site.email)}">${esc(site.email)}</a>` : ""}.</p>
 </article></div></section>`,
 });
 
-// 404
-write("404.html", page({
+// 404: one page for every unknown URL (/… and /mr/…), so it speaks both languages
+if (!isMr()) write("404.html", page({
   path: "/404", title: `Page not found | ${site.name}`,
   description: `This page does not exist. Search all government services at ${site.name}, Worli, or call or WhatsApp us on ${site.phoneDisplay} for help.`,
-  body: `<section class="phead"><div class="wrap"><h1>We couldn't find that page</h1><p class="lede">It may have moved. Try the service list, or ask us directly.</p><div class="btn-row"><a class="btn btn-primary" href="/services">See all services</a><a class="btn btn-wa" href="${waGeneral}" ${ext}>${ic("chat")}WhatsApp us</a></div></div></section><div class="spacer"></div>`,
+  body: `<section class="phead"><div class="wrap"><h1>We couldn't find that page</h1><p class="lede">It may have moved. Try the service list, or ask us directly.</p><p class="lede" lang="mr">हे पान सापडले नाही. ते हलवले गेले असेल. सेवांची यादी पाहा किंवा आम्हाला थेट विचारा.</p><div class="btn-row"><a class="btn btn-primary" href="/services">See all services</a><a class="btn btn-ghost" href="/mr/services" lang="mr">सर्व सेवा पाहा</a><a class="btn btn-wa" href="${waGeneral}" ${ext}>${ic("chat")}WhatsApp us</a></div></div></section><div class="spacer"></div>`,
 }).replace(`<link rel="canonical" href="${abs("/404")}">`, '<meta name="robots" content="noindex">'));
+}
+for (const l of Object.keys(LANGS)) buildLang(l);
+LANG = "en";
 
 /* ---------------- assets & host config ---------------- */
 write(jsName, js);
@@ -698,12 +816,16 @@ if (existsSync(STATIC)) {
 for (const { rel, buf } of Object.values(bannerFiles)) write(rel, buf);
 if (PAGES_URL) {
   copyFileSync(join(OUT, "services.html"), join(OUT, "services", "index.html")); // serves /services/
+  copyFileSync(join(OUT, "mr.html"), join(OUT, "mr", "index.html")); // serves /mr/
+  copyFileSync(join(OUT, "mr", "services.html"), join(OUT, "mr", "services", "index.html")); // serves /mr/services/
   write(".nojekyll", ""); // publish files exactly as built
 }
 
 write("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${site.url}/sitemap.xml\n`);
-write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `<url><loc>${abs(p)}</loc><lastmod>${BUILD_DATE}</lastmod></url>`).join("\n")}\n</urlset>\n`);
-write("llms.txt", `# ${site.name}\n\n> Private government-services facilitation centre (${site.descriptor}), ${addrLine}. Phone/WhatsApp ${site.phoneDisplay}. Not a government office.\n\n## Services\n\n${services.map((s) => `- [${s.name}](${abs(svcUrl(s))}): ${s.summary}`).join("\n")}\n\n## Pages\n\n- [About](${abs("/about")})\n- [Contact and opening hours](${abs("/contact")})\n- [Privacy policy](${abs("/privacy-policy")})\n`);
+// Both languages; each URL names its twin (hreflang), as Google recommends for translated pages
+const hrefl = (p) => Object.entries(LANGS).map(([k, l]) => `<xhtml:link rel="alternate" hreflang="${l.html}" href="${abs(inLang(p, k))}"/>`).join("");
+write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${pages.flatMap((p) => Object.keys(LANGS).map((k) => `<url><loc>${abs(inLang(p, k))}</loc><lastmod>${BUILD_DATE}</lastmod>${hrefl(p)}</url>`)).join("\n")}\n</urlset>\n`);
+write("llms.txt", `# ${site.name}\n\n> Private government-services facilitation centre (${site.descriptor}), ${addrLine}. Phone/WhatsApp ${site.phoneDisplay}. Not a government office.\n\n## Services\n\n${services.map((s) => `- [${s.name}](${abs(svcUrl(s))}): ${s.summary}`).join("\n")}\n\n## Pages\n\n- [About](${abs("/about")})\n- [Contact and opening hours](${abs("/contact")})\n- [Privacy policy](${abs("/privacy-policy")})\n- [Marathi version (मराठी)](${abs("/mr")}): every page is also in Marathi under /mr/…\n`);
 // Cloudflare Pages / Netlify config
 write("_headers", `/*
   Content-Security-Policy: ${CSP}
@@ -737,5 +859,5 @@ write("_redirects", [
   "/service-details.php /services 301",
 ].join("\n") + "\n");
 
-console.log(`Built ${pages.length + 1} pages → dist/  (css ${(css.length / 1024).toFixed(1)} KB inline, js ${(js.length / 1024).toFixed(1)} KB)`);
+console.log(`Built ${pages.length * Object.keys(LANGS).length + 1} pages (English + Marathi) → dist/  (css ${(css.length / 1024).toFixed(1)} KB inline, js ${(js.length / 1024).toFixed(1)} KB)`);
 if (warnings.length) console.log("\nTo confirm before launch:\n" + warnings.map((w) => "  • " + w).join("\n"));

@@ -27,7 +27,16 @@ for (const f of files) {
   if (rel === "404.html" && !h.includes('<meta name="robots" content="noindex">')) err("404 page is not noindex");
   const h1 = (h.match(/<h1[\s>]/g) || []).length; if (h1 !== 1) err(`${h1} <h1> elements`);
   if (/ style="/.test(h.replace(/<svg class="sprite"[^>]*>/, ""))) err("inline style attribute (blocked by CSP)");
-  if (!/<html lang="en-IN">/.test(h)) err("missing lang");
+  // Marathi pages live at mr.html and mr/…; each page except 404 names both language versions, and they exist
+  const mr = rel === "mr.html" || rel.startsWith("mr/");
+  if (!h.includes(`<html lang="${mr ? "mr-IN" : "en-IN"}">`)) err(`missing lang (${mr ? "mr-IN" : "en-IN"})`);
+  if (rel !== "404.html") for (const hl of ["en-IN", "mr-IN", "x-default"]) {
+    const href = (h.match(new RegExp(`<link rel="alternate" hreflang="${hl}" href="([^"]+)">`)) || [])[1];
+    if (!href) { err(`missing hreflang ${hl}`); continue; }
+    const p = href.replace(SITE_URL, "").replace(/^\/$/, "/index").replace(/^\//, "");
+    if (!files.some((f) => relative(DIST, f).replace(/\\/g, "/") === p + ".html")) err(`hreflang ${hl} points to a missing page: ${href}`);
+  }
+  if (!h.includes('class="lang"')) err("no English / मराठी switch");
   if (!/<main id="main">/.test(h)) err("missing <main>");
   if (/maximum-scale|user-scalable=no/.test(h)) err("zoom disabled");
   for (const m of h.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)) if (!strip(m[2]) && !/aria-label="/.test(m[1])) err(`link without text: ${m[1].slice(0, 60)}`);
@@ -51,7 +60,9 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
 const pairs = {
   page: [["text on bg", "#0f1f3d", "#f4f6fa"], ["muted on bg", "#4a5873", "#f4f6fa"], ["muted on white", "#4a5873", "#ffffff"], ["muted on surface-2", "#4a5873", "#eef2f8"], ["muted on checked doc", "#4a5873", "#e7f5ea"], ["navy heading on bg", "#12306b", "#f4f6fa"], ["navy on navy-soft chip", "#12306b", "#e8eef9"], ["saffron text on white", "#b34100", "#ffffff"], ["saffron text on saffron-soft", "#b34100", "#fff1e6"], ["green text on green-soft", "#13703a", "#e7f5ea"], ["purple icon on tint", "#5b2a86", "#f1e9fb"], ["teal icon on tint", "#0c5f68", "#e2f3f5"], ["error text", "#b42318", "#ffffff"]],
   buttons: [["white on navy", "#ffffff", "#12306b"], ["white on WhatsApp green", "#ffffff", "#13703a"], ["white on dark saffron", "#ffffff", "#c2410c"], ["navy on yellow", "#0b1f4a", "#ffc928"], ["CTA card text", "#dbe3f2", "#12306b"]],
-  topbar: [["white on saffron end", "#ffffff", "#c2410c"], ["white on saffron mid", "#ffffff", "#a1430f"], ["white on green mid", "#ffffff", "#1f6b37"], ["white on green end", "#ffffff", "#15803d"]],
+  topbar: [["white on saffron end", "#ffffff", "#c2410c"], ["white on saffron mid", "#ffffff", "#a1430f"], ["white on green mid", "#ffffff", "#1f6b37"], ["white on green end", "#ffffff", "#15803d"], ["language switch, current", "#12306b", "#ffffff"]],
+  // moving services bar in the header (navy-deep band, dark saffron tag)
+  ticker: [["service name", "#ffffff", "#0b1f4a"], ["other-language name", "#b8c4da", "#0b1f4a"], ["name on hover", "#ffc928", "#0b1f4a"], ["All services tag", "#ffffff", "#c2410c"]],
   footer: [["footer text", "#d6deeb", "#0b1f4a"], ["footer headings", "#ffb27a", "#0b1f4a"], ["footer note", "#b8c4da", "#0b1f4a"], ["footer links", "#ffffff", "#0b1f4a"]],
   // stat cards: navy-deep + 9% white (hover state, the lightest case) = #213359
   stats: [["stats Marathi line", "#ffb27a", "#0b1f4a"], ["stat label", "#e9eef7", "#213359"], ["stat Marathi label", "#b8c4da", "#213359"], ["stats note", "#b8c4da", "#0b1f4a"]],
