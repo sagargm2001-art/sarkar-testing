@@ -1,3 +1,4 @@
+# Deploys the site: see below
 # prod -> live site at https://<owner>.github.io/<repo>/
 # dev  -> testing site at https://<owner>.github.io/<repo>/dev/
 # Both are published to the gh-pages branch (prod owns the root, dev owns the /dev folder).
