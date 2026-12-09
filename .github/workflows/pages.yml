@@ -1,21 +1,22 @@
-# Builds the site on every push to main or feature/home-and-marathi and publishes it to the gh-pages branch,
-# which GitHub Pages serves at https://<owner>.github.io/<repo>/ (a shareable preview, marked noindex).
-name: Publish preview to GitHub Pages
+# prod -> live site at https://<owner>.github.io/<repo>/
+# dev  -> testing site at https://<owner>.github.io/<repo>/dev/
+# Both are published to the gh-pages branch (prod owns the root, dev owns the /dev folder).
+name: Deploy
 
 on:
   push:
-    branches: [main, feature/home-and-marathi]
+    branches: [prod, dev]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: deploy
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,22 +25,31 @@ jobs:
         with:
           node-version: 20
 
-      - name: Build for the real domain and run the checks
+      - name: Build and run the checks
         run: node build.mjs && node tools/check.mjs
 
-      - name: Build the preview (links under /<repo>/)
+      - name: Build for GitHub Pages
         run: node build.mjs
         env:
-          PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+          PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}${{ github.ref_name == 'dev' && '/dev' || '' }}
 
-      - name: Publish dist/ to the gh-pages branch
+      - name: Publish to gh-pages
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
         run: |
-          cd dist
-          git init -q -b gh-pages
+          REPO_URL="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git clone -q --branch gh-pages --single-branch "$REPO_URL" pages 2>/dev/null || { mkdir pages && git -C pages init -q -b gh-pages && git -C pages remote add origin "$REPO_URL"; }
+          cd pages
+          if [ "$BRANCH" = "dev" ]; then
+            rm -rf dev && mkdir dev && cp -r ../dist/. dev/
+          else
+            find . -mindepth 1 -maxdepth 1 ! -name .git ! -name dev -exec rm -rf {} +
+            cp -r ../dist/. .
+          fi
+          touch .nojekyll
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Publish ${GITHUB_SHA::7}"
-          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+          git diff --cached --quiet || git commit -q -m "Deploy $BRANCH ${GITHUB_SHA::7}"
+          git push -q origin gh-pages
